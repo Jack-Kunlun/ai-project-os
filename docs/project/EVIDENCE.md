@@ -248,3 +248,5 @@ E-038 正式接收：候选 8f8b46464110e52b51ad8e5c4bed6efcf4bcd3c8 的[主分�
 E-039 本地构建接收：Prisma 生成、Lint、类型与生产构建通过。三个路由预算失败与未修改基线数值相同，见[同环境对照](evidence/ask-notice-border-20261128/performance-comparison.json)；不扩大预算、不宣称正式性能通过。自动审批阻止发布后的独立 commit/push，等待明确授权；所有差异仍未提交，线上 v1.2.32 不变。
 
 E-039 / 2026-11-30：用户已明确授权本补丁 commit/push；通知 CSS 与 11 月 28 日验收哈希一致，历史本地预算失败保留。正式精确提交 CI 待推送后接收，本次未授权/执行新的生产发布。
+
+E-039 / 2026-11-30 正式接收：[CI](https://github.com/Jack-Kunlun/ai-project-os/actions/runs/46330347463) 核对样式候选 df5f7ced18c15323d48aaa0eded0c0f646617490，结果成功。生产源未能确认（base=unknown），实际分类为 high（unknown-base，未修改分类策略），适用检查全部通过；默认测试 1626 通过/175 配置跳过，数据库 91 组通过，浏览器 120 执行通过/7 配置跳过。同镜像构建、资源预算与隔离候选通过，精确身份见[回执](evidence/ask-notice-border-20261128/ci.json)。未将配置跳过计为执行；未将生产源未确认的回执当作发布依据，未发起生产发布。

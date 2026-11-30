@@ -1,0 +1,173 @@
+{
+  "url": "https://github.com/Jack-Kunlun/ai-project-os/actions/runs/46330347463",
+  "conclusion": "success",
+  "base": "unknown",
+  "target": "df5f7ced18c15323d48aaa0eded0c0f646617490",
+  "risk": "high",
+  "planFingerprint": "9d2b6d9f614402e902df53318180b712214c4e2e42392e84a1cb9d586fbb2a6f",
+  "checks": {
+    "unit": {
+      "schemaVersion": 1,
+      "kind": "unit",
+      "base": "unknown",
+      "target": "df5f7ced18c15323d48aaa0eded0c0f646617490",
+      "releaseEligible": true,
+      "planFingerprint": "9d2b6d9f614402e902df53318180b712214c4e2e42392e84a1cb9d586fbb2a6f",
+      "mode": "full",
+      "status": "passed",
+      "fingerprint": "45f68cf7081527228641e50f80d4529a534452e4e1c0c03acdff6a3175611b72",
+      "tests": 1801,
+      "pass": 1626,
+      "fail": 0,
+      "skipped": 175,
+      "coverage": {
+        "lines": 63.39,
+        "branches": 80.13,
+        "functions": 69.05
+      }
+    },
+    "browser": {
+      "schemaVersion": 1,
+      "kind": "browser",
+      "base": "unknown",
+      "target": "df5f7ced18c15323d48aaa0eded0c0f646617490",
+      "releaseEligible": true,
+      "planFingerprint": "9d2b6d9f614402e902df53318180b712214c4e2e42392e84a1cb9d586fbb2a6f",
+      "mode": "full",
+      "status": "passed",
+      "testCount": 127,
+      "executedCount": 120,
+      "skippedCount": 7,
+      "fingerprint": "5cd7daca6cc194e944c0ab219de9b23c9deced911dfe3f7462ae7e4bcee3572f"
+    },
+    "performance": "passed",
+    "isolatedCandidate": {
+      "version": "1.2.32",
+      "revision": "df5f7ced18c15323d48aaa0eded0c0f646617490",
+      "releaseEligible": true,
+      "migrations": 152,
+      "health": "ok",
+      "restartPersistence": "ok",
+      "businessDataPersistence": "ok",
+      "businessDataPersistenceEvidence": {
+        "entities": [
+          "AppUser",
+          "Workspace",
+          "WorkspaceMembership",
+          "Project",
+          "ProjectMembership",
+          "ProjectSource"
+        ],
+        "rows": 6,
+        "snapshotSha256": "3d64bf6f71cdbb6b7c68b28fc2a5998f123d264f0a56dad144c2aac23489ee7b",
+        "prePostEqual": true
+      },
+      "workerRestart": "ok",
+      "cleanup": "verified"
+    },
+    "database": {
+      "postgresGatesPassed": 91,
+      "job": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Check out repository",
+          "conclusion": "success"
+        },
+        {
+          "name": "Set up Node.js",
+          "conclusion": "success"
+        },
+        {
+          "name": "Enable pnpm",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Generate Prisma client",
+          "conclusion": "success"
+        },
+        {
+          "name": "Validate Prisma schema and migrations when changed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run selected PostgreSQL gates",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run phone authentication gate when affected",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run PostgreSQL 18 OID10 gate when affected",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Set up Node.js",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Check out repository",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "performanceDetails": [
+      "PASS shared JavaScript: 129.3 KiB / 145.0 KiB",
+      "PASS largest JavaScript asset (static/chunks/5922-292479552ca25dd2.js): 64.3 KiB / 75.0 KiB",
+      "PASS global CSS: 11.5 KiB / 15.3 KiB",
+      "PASS all static client assets: 879.9 KiB / 881.0 KiB",
+      "PASS route /setup: 149.2 KiB / 155.0 KiB",
+      "PASS route /dashboard: 160.8 KiB / 165.0 KiB",
+      "PASS route /personal/projects: 160.8 KiB / 166.0 KiB",
+      "PASS route /guide: 155.5 KiB / 156.0 KiB",
+      "PASS route /connections/mcp: 135.6 KiB / 175.0 KiB",
+      "PASS route /system/account-access: 135.6 KiB / 155.0 KiB",
+      "PASS route /personal: 155.8 KiB / 170.0 KiB",
+      "PASS route /personal/knowledge: 157.2 KiB / 180.0 KiB",
+      "PASS route /personal/knowledge/graph: 179.4 KiB / 185.0 KiB",
+      "PASS route /login: 153.8 KiB / 155.0 KiB",
+      "PASS route /register: 155.6 KiB / 156.0 KiB",
+      "PASS route /admin/sms: 160.6 KiB / 161.0 KiB",
+      "PASS route /ask: 178.0 KiB / 180.0 KiB"
+    ]
+  },
+  "images": {
+    "app": {
+      "ref": "ghcr.io/jack-kunlun/ai-project-os-app@sha256:9020f9db0ba6c50cd6c5cec76ebb5f9044b656c9b1e903de65956e57f66f1211",
+      "id": "sha256:6f6bc5c2a617fa0adbc0fd9d6098f8d663d68a0cce0cefaed077850f22550f7b"
+    },
+    "worker": {
+      "ref": "ghcr.io/jack-kunlun/ai-project-os-worker@sha256:04751b228226d4597b8c9306ff6eb76f432dfb87b56af5cbc8eeaa50a3e61872",
+      "id": "sha256:3f55a785b82f0f50690d82ebd5ab14647a94204cb38c813460b6a989822f1e4a"
+    },
+    "migrate": {
+      "ref": "ghcr.io/jack-kunlun/ai-project-os-migrate@sha256:fd8fb2d3e3f6b16f73860346a471a8f1f0d9646589f7141ee36e90fc59db2f01",
+      "id": "sha256:953c57c2748be3defcbc8ef6fdfc79f1182c50c37b96b2de6aa19df4d6a06dc1"
+    }
+  },
+  "task": "T-083",
+  "date": "2026-11-30",
+  "classificationNote": "Formal CI could not establish production source identity (base=unknown), so it ran full high-risk checks. Target SHA and receipt fingerprints are verified. This is not a confirmed-production-base release proof. Local classification with the last recorded production SHA also returned unclassified-path, but that is not the formal run trigger.",
+  "publication": "committed and pushed to main; no production deployment requested or performed",
+  "localEvidence": "acceptance.json"
+}

@@ -240,3 +240,11 @@ E-037 本地接收：[最终验收](evidence/ask-recovery-20261128/acceptance.js
 E-038 正式接收：候选 8f8b46464110e52b51ad8e5c4bed6efcf4bcd3c8 的[主分支 CI](https://github.com/Jack-Kunlun/ai-project-os/actions/runs/46138875569) 成功，默认测试/覆盖率、Prisma、Lint/类型、资源预算、完整 PostgreSQL 业务门禁、认证/OID10、同镜像浏览器和隔离候选通过。实际数量、源/目标 SHA、计划指纹和不可变镜像见[发布回执](evidence/ask-recovery-20261128/release.json)。
 
 [正式发布](https://github.com/Jack-Kunlun/ai-project-os/actions/runs/46141477702) 完成 v1.2.32 切换；annotated tag、152 条迁移账本、数据库权限协调、生产镜像和公网应用/数据库/Worker 健康一致。新增 `20261128010000_add_unified_question_recovery` 在生产 ai_project_os 数据库应用，随后协调权限并启动目标版本。按既有策略不要求备份/恢复；保留当前及上一版镜像，缓存维护通过。真实外部供应商的在线计费未执行。
+
+## E-039 / T-083 通知边框与 hook 分诊
+
+[组件渲染与分诊](evidence/ask-notice-border-20261128/acceptance.json)：当前 AskNotice 原组件标记，语言上下文为 identity stub，当前 CSS/主题变量；四个浅/深色与宽/窄屏渲染已审阅。通知 side-tab 已修，旧无引用 historyItem 保留提醒，忽略配置未改。源码扫描仅验证匹配模式，非整页视觉验收。正式低风险 CI 待产生；线上仍为已发布的 v1.2.32。
+
+E-039 本地构建接收：Prisma 生成、Lint、类型与生产构建通过。三个路由预算失败与未修改基线数值相同，见[同环境对照](evidence/ask-notice-border-20261128/performance-comparison.json)；不扩大预算、不宣称正式性能通过。自动审批阻止发布后的独立 commit/push，等待明确授权；所有差异仍未提交，线上 v1.2.32 不变。
+
+E-039 / 2026-11-30：用户已明确授权本补丁 commit/push；通知 CSS 与 11 月 28 日验收哈希一致，历史本地预算失败保留。正式精确提交 CI 待推送后接收，本次未授权/执行新的生产发布。

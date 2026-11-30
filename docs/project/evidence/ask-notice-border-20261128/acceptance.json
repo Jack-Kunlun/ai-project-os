@@ -1,0 +1,137 @@
+{
+  "component": "AskNotice",
+  "boundary": "isolated actual component markup and current CSS/theme; locale context identity stub; not full-page integration",
+  "checks": [
+    {
+      "theme": "light",
+      "width": 1440,
+      "borders": [
+        "1px",
+        "1px",
+        "1px",
+        "1px"
+      ],
+      "colors": [
+        "rgb(230, 184, 179)",
+        "rgb(230, 184, 179)",
+        "rgb(230, 184, 179)",
+        "rgb(230, 184, 179)"
+      ],
+      "expected": "#e6b8b3",
+      "overflow": false,
+      "position": "absolute",
+      "close": 32,
+      "screenshot": "notification-light-1440.png"
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "borders": [
+        "1px",
+        "1px",
+        "1px",
+        "1px"
+      ],
+      "colors": [
+        "rgb(230, 184, 179)",
+        "rgb(230, 184, 179)",
+        "rgb(230, 184, 179)",
+        "rgb(230, 184, 179)"
+      ],
+      "expected": "#e6b8b3",
+      "overflow": false,
+      "position": "absolute",
+      "close": 32,
+      "screenshot": "notification-light-390.png"
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "borders": [
+        "1px",
+        "1px",
+        "1px",
+        "1px"
+      ],
+      "colors": [
+        "rgb(129, 67, 75)",
+        "rgb(129, 67, 75)",
+        "rgb(129, 67, 75)",
+        "rgb(129, 67, 75)"
+      ],
+      "expected": "#81434b",
+      "overflow": false,
+      "position": "absolute",
+      "close": 32,
+      "screenshot": "notification-dark-1440.png"
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "borders": [
+        "1px",
+        "1px",
+        "1px",
+        "1px"
+      ],
+      "colors": [
+        "rgb(129, 67, 75)",
+        "rgb(129, 67, 75)",
+        "rgb(129, 67, 75)",
+        "rgb(129, 67, 75)"
+      ],
+      "expected": "#81434b",
+      "overflow": false,
+      "position": "absolute",
+      "close": 32,
+      "screenshot": "notification-dark-390.png"
+    }
+  ],
+  "task": "T-083",
+  "baseline": "1cef5d7026a1f6d70e89accbd651c1f95609403d",
+  "cssSha256": "76bd948ea177ac23699ecdf4a059142dfbd4a276710a1c4cc301b48992162854",
+  "visuallyReviewed": true,
+  "triage": [
+    {
+      "line": 45,
+      "status": "fixed",
+      "reason": "new error-notification side stripe changed to full 1px danger-border using existing theme tokens"
+    },
+    {
+      "line": 17,
+      "status": "standing",
+      "reason": "pre-existing 4980ca72 from 2026-10-20; historyItem has no component references in src; current rail uses background tint; no visible active defect established and no unrelated cleanup"
+    }
+  ],
+  "suppression": "none",
+  "initialBrowserLaunch": "sandbox Mach port denied; same check passed with approved isolated Chromium execution",
+  "formalCi": "not run: automatic approval rejected committing and pushing this independent post-release patch to main",
+  "release": "uncommitted, not republished; production remains v1.2.32",
+  "localChecks": [
+    {
+      "name": "generate",
+      "exitCode": 0
+    },
+    {
+      "name": "lint",
+      "exitCode": 0
+    },
+    {
+      "name": "typecheck",
+      "exitCode": 0
+    },
+    {
+      "name": "build",
+      "exitCode": 0
+    },
+    {
+      "name": "performance",
+      "exitCode": 1
+    }
+  ],
+  "performanceBoundary": "three route-budget failures reproduce byte-for-byte on unchanged baseline in same isolated local build; no new failing metric introduced; not a formal CI pass",
+  "approvalBlock": {
+    "action": "commit and push post-release CSS correction to main",
+    "reason": "automatic approval treats prior submit-and-release authorization as applying only to previous release; separate user approval required"
+  }
+}

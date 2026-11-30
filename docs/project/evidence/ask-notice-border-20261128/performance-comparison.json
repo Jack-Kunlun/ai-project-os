@@ -1,0 +1,57 @@
+{
+  "baselineFailures": [
+    {
+      "metric": "all static client assets",
+      "actualBytes": 902412,
+      "budgetBytes": 902144
+    },
+    {
+      "metric": "route /guide",
+      "actualBytes": 160033,
+      "budgetBytes": 159744
+    },
+    {
+      "metric": "route /register",
+      "actualBytes": 160012,
+      "budgetBytes": 159744
+    },
+    {
+      "metric": "route /admin/sms",
+      "actualBytes": 165165,
+      "budgetBytes": 164864
+    }
+  ],
+  "patchFailures": [
+    {
+      "metric": "route /guide",
+      "actualBytes": 160033,
+      "budgetBytes": 159744
+    },
+    {
+      "metric": "route /register",
+      "actualBytes": 160012,
+      "budgetBytes": 159744
+    },
+    {
+      "metric": "route /admin/sms",
+      "actualBytes": 165165,
+      "budgetBytes": 164864
+    }
+  ],
+  "routeDeltaBytes": {
+    "/setup": 0,
+    "/dashboard": 0,
+    "/personal/projects": 0,
+    "/guide": 0,
+    "/connections/mcp": 0,
+    "/system/account-access": 0,
+    "/personal": 0,
+    "/personal/knowledge": 0,
+    "/personal/knowledge/graph": 0,
+    "/login": 0,
+    "/register": 0,
+    "/admin/sms": 0,
+    "/ask": 0
+  },
+  "totalDeltaBytes": -400
+}

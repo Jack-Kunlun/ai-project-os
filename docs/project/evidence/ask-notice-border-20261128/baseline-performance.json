@@ -1,0 +1,48 @@
+{
+  "report": {
+    "sharedJavaScriptGzipBytes": 133190,
+    "largestJavaScriptAsset": {
+      "path": "static/chunks/6046-b26b5e77e767e500.js",
+      "gzipBytes": 66617
+    },
+    "globalCssGzipBytes": 12239,
+    "totalStaticClientGzipBytes": 902412,
+    "criticalRoutes": {
+      "/setup": 153527,
+      "/dashboard": 165408,
+      "/personal/projects": 165456,
+      "/guide": 160033,
+      "/connections/mcp": 139650,
+      "/system/account-access": 139650,
+      "/personal": 160338,
+      "/personal/knowledge": 161780,
+      "/personal/knowledge/graph": 184544,
+      "/login": 158263,
+      "/register": 160012,
+      "/admin/sms": 165165,
+      "/ask": 183098
+    }
+  },
+  "failures": [
+    {
+      "metric": "all static client assets",
+      "actualBytes": 902412,
+      "budgetBytes": 902144
+    },
+    {
+      "metric": "route /guide",
+      "actualBytes": 160033,
+      "budgetBytes": 159744
+    },
+    {
+      "metric": "route /register",
+      "actualBytes": 160012,
+      "budgetBytes": 159744
+    },
+    {
+      "metric": "route /admin/sms",
+      "actualBytes": 165165,
+      "budgetBytes": 164864
+    }
+  ]
+}

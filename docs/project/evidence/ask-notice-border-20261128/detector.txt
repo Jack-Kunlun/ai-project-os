@@ -1,0 +1,10 @@
+
+1 file scanned with regex matching only (.css).
+Rules that need a parsed page (tiny-text, low-contrast and other element rules) did not run on them; findings are an undercount, not a clean bill of health.
+For the full check, scan the running dev server (npx impeccable detect http://localhost:PORT) or a static site's built .html.
+
+/Users/fenglan/projects/ai-project-os/src/app/ask/ask-client.module.css
+  line 17: [side-tab] .historyItem[data-current="true"] — inset box-shadow 2px stripe (left)
+    → A bar down one side of a rounded box. Use a full border, a background tint, or a leading icon or label instead.
+
+1 anti-pattern found.

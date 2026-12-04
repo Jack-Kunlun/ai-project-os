@@ -1,0 +1,200 @@
+{
+  "task": "T-092",
+  "change": "C-039",
+  "evidence": "E-047",
+  "contract": "F-005 deletion display v2",
+  "recordedAt": "2026-12-04T02:34:51.668276+00:00",
+  "status": "implemented_and_targeted_verified_not_released_full_database_gate_blocked",
+  "candidate": {
+    "baseCommit": "6ef7c03bfbe6db542d78cc8c653d8874f6f31c5b",
+    "packageVersion": "1.2.32",
+    "dirtyWorkspace": true,
+    "formalCi": false,
+    "images": {
+      "app": "sha256:a2ba5fa9460c65d3e31306d4f76a0687a15fe74b7f4f8ef14799125718b13754",
+      "worker": "sha256:7bfbf772932c13b2734dce9342372e5a24bcc52352182e5a398d024c2f2bee55",
+      "migrate": "sha256:f61883c7b9ec7768c00a5b99f38e15ae9fea38abf3c7f585af70a2f1a32f1f07"
+    },
+    "buildInputCount": 1697,
+    "buildInputMapSha256": "4f8875f416fcd6071cbb965b58151387cead1ced78238450b99003f5dc6135e6",
+    "runtimeSourceUnchangedSinceBuild": true,
+    "testOnlyChangesAfterBuild": [
+      "e2e/inquiry-recovery.spec.ts"
+    ],
+    "sourceSha256": {
+      "src/app/ask/ask-client.tsx": "f730d6ae278dc3d117cf6e05ea74f03274ef7e44f8f28b360b9778177c9b8004",
+      "src/app/ask/ask-client.module.css": "65e7dcce3264fff71e5f3d16e077f767e4f6ef100c8ceb70f2c0f6ef20837a9d",
+      "src/app/ask/ask-notice.tsx": "8508dc374bb9eba382ab275966158d9af81770abfd05f34cb31bf5711c17f839",
+      "src/app/ask/conversation-rail.tsx": "a0b9b4cb12fff7c03b44fdda83ca798e349a08e55b871ba2d530c1dd0812fad9",
+      "src/components/floating-inquiry.tsx": "d0369a2fd0219b27b030f05a07e74ec2a4e155df4ea6dc33b7ae5513c5a55119",
+      "src/lib/inquiry-session.ts": "be821f296f06e6c189b15931b49c8a4e6ef57f32b413c1132d581321e318818d",
+      "src/lib/inquiry-recovery.ts": "9fdfdc388932d9f457ab5414fef9d03fb74c7b324be1226ab422c23b24f864f8",
+      "src/lib/inquiry-recovery-feedback.ts": "ef70f11dea46e9bf73e48f2a361d4f8ae0d7670ff8371c117f9ce82e0e59f6f0",
+      "src/lib/inquiry-errors.ts": "9cc8b2219f56e9763963826799cb72823284ca41764276903fae8f0de49fe2e7",
+      "src/lib/ui-user-messages.ts": "0455f4f84b63305d5be556c067fa7f6f4727ad3349f295a8d6ef34aa4924ed67",
+      "src/lib/unified-question-service.ts": "8ced6cc89ef2eea026f6c6cc14fe631222d82e39ac08c24bdcebecab0b099e30",
+      "prisma/migrations/20261204010000_allow_incomplete_question_presentation/migration.sql": "42ac90d53e5fbd36d683ca2316b3c45e3ce81248f7edd35eba87f7e8c97419f9",
+      "public/locales/en.9c25bb53280e0e68.json": "9c25bb53280e0e6864c9039bd9b78dc8ccbbba84a9651f67049450a1b9a516e0",
+      "test/inquiry-session.test.ts": "ba4c53edaa190baa92db978f0680d6b34daaadc480bf3a96e6c2da209c914fd1",
+      "test/inquiry-recovery.test.ts": "9ab30d77882907c03e486d171906a8494b0cc936f5e9d58c7f51bb150cc6e837",
+      "test/unified-question-postgres.test.ts": "db447ee6292ab6faeee0b64697811e6bdbb4ac9a5903fd13bf83c4e7ad34324b",
+      "e2e/inquiry-recovery.spec.ts": "923ccb7589cad5065aa4232e0dc678ec2ad01c426531d147a94d825cb9131125",
+      "e2e/inquiry-stream.spec.ts": "bd7c004a5c5448e9f43f1cd43575844edd593352f6ed27ad4e6666a9713404f9",
+      "e2e/unified-question.spec.ts": "3607f1bdec93fb581cb34a5bc257788917b906eba7027181d24a3d59fac3dcc6"
+    }
+  },
+  "behavior": [
+    "All own conversations permit idempotent deletion-only regardless of generation status, consumed request, saved turns or current source-project access; stale expectedRevision does not block it.",
+    "Account and owner checks remain. Mixed metadata edits and ordinary restore/content access keep their original authority checks. Pure draft restore is separately allowed with revision check.",
+    "Deletion detaches only matching local output and reads; late stream/GET/PATCH acknowledgements cannot revive a deleted conversation after page unmount. Other active conversations are preserved.",
+    "Successful deletion invalidates history lists in both mounted Ask surfaces; deletion errors do not hide the list.",
+    "Only real server canResume permits continuation. Status lookup reports checking/result/time and never redispatches a model.",
+    "Notifications use a body portal and native top layer at viewport top/right 16px; /ask owns the single notification while the floating surface remains mounted."
+  ],
+  "checks": {
+    "focusedUnit": {
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0
+    },
+    "unifiedQuestionPostgres": {
+      "gatesPassed": 1,
+      "testsPassed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "migrationDirectories": 153,
+      "database": "isolated disposable local PostgreSQL"
+    },
+    "defaultCoverage": {
+      "total": 1816,
+      "passed": 1643,
+      "skippedOptInDatabase": 173,
+      "failed": 0,
+      "line": 63.36,
+      "branch": 80.19,
+      "function": 69.1,
+      "reuseBoundary": "Recorded before final notification-owner/historyRevision client delta. Final delta rechecked by focused unit, ESLint, TypeScript, same-image browser and direct image resource budget; unchanged backend checks reused."
+    },
+    "browser": {
+      "candidateImage": "sha256:a2ba5fa9460c65d3e31306d4f76a0687a15fe74b7f4f8ef14799125718b13754",
+      "finalRecoverySpec": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0
+      },
+      "unchangedSameImageSpecs": {
+        "files": [
+          "e2e/inquiry-stream.spec.ts",
+          "e2e/unified-question.spec.ts"
+        ],
+        "passed": 5
+      },
+      "uniqueRelevantTestsPassed": 7,
+      "fullRepositorySuite": false,
+      "realAuthAndDatabase": true,
+      "modelTransport": "isolated route fixture / local HTTP stream, no real provider",
+      "accessibilityAndGeometry": "desktop and 390px floating quota states checked; no horizontal overflow or chat-height compression; native popover and 16px viewport geometry asserted",
+      "priorFailures": "First floating test had a new-conversation RAF/search-fill race plus stale hidden history; shared history invalidation fixed. Later top-layer notice intercepted mobile toolbar pointer; final same-image test uses keyboard navigation, then closes the notice before using covered navigation."
+    },
+    "scopedEslint": "passed",
+    "typecheck": "passed",
+    "prismaGenerate": "passed; schema and package unchanged, final container build generates client",
+    "databaseValidate": "pnpm db:validate passed; previous sandbox IPC failure retained separately",
+    "productionBuild": "passed",
+    "directImagePerformance": {
+      "report": {
+        "sharedJavaScriptGzipBytes": 132401,
+        "largestJavaScriptAsset": {
+          "path": "static/chunks/5922-292479552ca25dd2.js",
+          "gzipBytes": 65839
+        },
+        "globalCssGzipBytes": 11826,
+        "totalStaticClientGzipBytes": 900771,
+        "criticalRoutes": {
+          "/setup": 152886,
+          "/dashboard": 164746,
+          "/personal/projects": 164811,
+          "/guide": 159363,
+          "/connections/mcp": 139000,
+          "/system/account-access": 139000,
+          "/personal": 159673,
+          "/personal/knowledge": 161118,
+          "/personal/knowledge/graph": 183879,
+          "/login": 157651,
+          "/register": 159417,
+          "/admin/sms": 164549,
+          "/ask": 183483
+        }
+      },
+      "failures": []
+    },
+    "independentReview": {
+      "role": "review",
+      "result": "no remaining blocking findings in final scoped source",
+      "runtimeTestsRunByReviewer": false
+    },
+    "fullPostgresGate": {
+      "result": "failed",
+      "followupTask": "T-093",
+      "errors": [
+        "AI_RUNTIME_POSTGRES_TWO_CONNECTION_REVOKE_FIRST_RESULT",
+        "invalid platform token reservation request"
+      ],
+      "remainingGroupsAfterFailure": "not executed, not counted as passing"
+    }
+  },
+  "screenshots": [
+    {
+      "file": "page-quota-notification.png",
+      "sha256": "6d2c4bfbbe7be2fff84eba5611b5367a191da8e3d1f49952f202ceb263143b46"
+    },
+    {
+      "file": "page-unknown-query-result.png",
+      "sha256": "14fa083e1e7e9fedb49df7558a621c22616df41395c9234dbd813916c2ce721d"
+    },
+    {
+      "file": "floating-quota-notification.png",
+      "sha256": "3772d5f103627b52dc982e096b41a9864d91220235aa8e9bc956aa138fc08aa9"
+    },
+    {
+      "file": "floating-unknown-query-result.png",
+      "sha256": "98341c7917801ab533e16965ba6e0011f4721c792192162c21d7a231d84cebbd"
+    }
+  ],
+  "designHookTriage": {
+    "fixed": "Unused legacy side-accent styles removed; notification uses full border. No persistent ignore added.",
+    "suppressedByAssistant": [],
+    "leftStanding": "No reported side-tab finding left in this Ask module; unrelated interface styles were not redesigned."
+  },
+  "limitations": [
+    "No commit, push, application deployment, production migration or production session deletion in this task.",
+    "Migration 20261204010000_allow_incomplete_question_presentation is only applied to isolated test databases; eventual release must migrate the application database before new behavior is accepted.",
+    "No real model request, token settlement, release of unknown holds or historical audit rewrite. Historical requests without saved answers cannot be reconstructed by querying.",
+    "Cross-surface immediate summary refresh added only for deletion, not rename/pin/archive/restore.",
+    "Existing next-frame new-conversation autofocus may take focus if the user moves it within that frame; only the test synchronization was corrected, not this separate low-frequency interaction."
+  ],
+  "privateLogSha256": {
+    "focused-unit-final.log": "64cba07c430041c9ec8a5ba307ae12cae583c856371849c48ec533576e2da6e7",
+    "postgres-targeted.log": "c6e1a5bc22fb508435e9fdd1e13d382fd9a4d4758a2b0dfd8ec0f2b4114e64bd",
+    "default-coverage.log": "7dae38df122e156ba9cc45ba5bd434d0d287ad061d6bdec9015e766c00af0972",
+    "candidate-build.log": "607248544f8503fe48fcc7693ed3daec6d19e7a34a45c0c1af460ac9f1a859fb",
+    "image-performance-budget.log": "deff43aa425db4969d98daa314d231730d2d3e8fc52492cb85eeb4ffc76826e6",
+    "browser-targeted.log": "5e4110efdfbc2929dac660473ff5ae269751d3e5cf1f11a598c4a0a38abc1312",
+    "final-history-lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "final-browser-lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "typecheck-final.log": "8aa30892fd19bec27699f2b0bfa99b2292def48c4760b800a06842c1d7ec089e",
+    "database-validation-final-allowed.log": "72fc5032bb5c177eca282082d4923ee7f777d77c0a20f57484cf4476f6a91633",
+    "prisma-generate.log": "0e858427876c322307f2b4b45d4aae2690d36597c84784be244900dacf258c85",
+    "visibility-contract-tests.log": "69b6c382770deb8c288667648bbc4b2723b1d353e4ef979c84ff066fc8996b4a",
+    "postgres-full.log": "33849cbc8297e24f747225a51439f1b84603d38918729dadba8e3c3891f013df",
+    "postgres-rest.log": "fa3ffa462905319b08cfcd629b1146c2e4615f3b9844ed9c921a32611bf4c258"
+  },
+  "priorSameImageBrowserLogSha256": "0da318a6d63d6be584c0e902053a2cb4919a55d35e3822736b4c289c4bc9445a",
+  "cleanup": {
+    "ownedPostgresContainerRemoved": true,
+    "ownedAssetInspectionContainerRemoved": true,
+    "privateTestEnvironmentRemoved": true,
+    "temporaryBuildExportsRemoved": true,
+    "otherContainersAndProductionUntouched": true
+  }
+}

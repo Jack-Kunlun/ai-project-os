@@ -1,0 +1,28 @@
+{
+  "task": "T-094",
+  "candidateVersion": "1.2.33",
+  "productionVersionObserved": "1.2.32",
+  "productionRevisionFromVerifiedVersionTag": "8f8b46464110e52b51ad8e5c4bed6efcf4bcd3c8",
+  "baseHead": "6ef7c03bfbe6db542d78cc8c653d8874f6f31c5b",
+  "status": "preparing_exact_candidate_ci_not_started",
+  "postgresRecheck": {
+    "isolated": true,
+    "gatesPassed": 2,
+    "aiRuntime": {
+      "passed": 3,
+      "conditionalSkipped": 1,
+      "integrationDurationMs": 57387.1045
+    },
+    "webAiGovernance": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "codeChangedToPass": false,
+    "oldFailureCause": "undetermined",
+    "logSha256": "26737a32161a9521593070c37746e8871805d68a44b575f2b1eae89ef6834ce5"
+  },
+  "independentResearch": "Reviewed old failure call chains and current isolated result; no evidence supports changing code or relaxing guards. Full formal CI still required.",
+  "scope": "Ask deletion/recovery/notification fix, one appended migration, tests and release records only. Uncommitted TLS/proxy maintenance and page proposal excluded.",
+  "productionMutationPerformed": false,
+  "realModelCalls": 0
+}

@@ -1,0 +1,161 @@
+{
+  "version": "v1.2.33",
+  "sourceRevision": "8f8b46464110e52b51ad8e5c4bed6efcf4bcd3c8",
+  "candidateRevision": "87fdc89bcaf9ccd2b93be5c437dda55072acfb38",
+  "annotatedTag": "6e442c2c93815ad138b983b7297cb2c5996347a2",
+  "ci": {
+    "url": "https://github.com/Jack-Kunlun/ai-project-os/actions/runs/47260252589",
+    "conclusion": "success",
+    "base": "8f8b46464110e52b51ad8e5c4bed6efcf4bcd3c8",
+    "target": "87fdc89bcaf9ccd2b93be5c437dda55072acfb38",
+    "risk": "high",
+    "planFingerprint": "5e4ab68e3097e821f6cc254213ee982d710581de50a75740c39ee310bf5aa683",
+    "checks": {
+      "unit": {
+        "schemaVersion": 1,
+        "kind": "unit",
+        "base": "8f8b46464110e52b51ad8e5c4bed6efcf4bcd3c8",
+        "target": "87fdc89bcaf9ccd2b93be5c437dda55072acfb38",
+        "releaseEligible": true,
+        "planFingerprint": "5e4ab68e3097e821f6cc254213ee982d710581de50a75740c39ee310bf5aa683",
+        "mode": "full",
+        "status": "passed",
+        "fingerprint": "d32379c37ceb4a6d08564b41c9612a5fe8b1d18ac4eb25f70444c0b294029aa3",
+        "tests": 1806,
+        "pass": 1631,
+        "fail": 0,
+        "skipped": 175,
+        "coverage": {
+          "lines": 63.39,
+          "branches": 80.18,
+          "functions": 69.1
+        }
+      },
+      "browser": {
+        "schemaVersion": 1,
+        "kind": "browser",
+        "base": "8f8b46464110e52b51ad8e5c4bed6efcf4bcd3c8",
+        "target": "87fdc89bcaf9ccd2b93be5c437dda55072acfb38",
+        "releaseEligible": true,
+        "planFingerprint": "5e4ab68e3097e821f6cc254213ee982d710581de50a75740c39ee310bf5aa683",
+        "mode": "full",
+        "status": "passed",
+        "testCount": 127,
+        "executedCount": 120,
+        "skippedCount": 7,
+        "fingerprint": "5dfb0bab685fc1a300384da6d4f2815a8139c113e07eec98e26eb074c4fef627"
+      },
+      "performance": "passed",
+      "isolatedCandidate": {
+        "version": "1.2.33",
+        "revision": "87fdc89bcaf9ccd2b93be5c437dda55072acfb38",
+        "releaseEligible": true,
+        "migrations": 153,
+        "health": "ok",
+        "restartPersistence": "ok",
+        "businessDataPersistence": "ok",
+        "businessDataPersistenceEvidence": {
+          "entities": [
+            "AppUser",
+            "Workspace",
+            "WorkspaceMembership",
+            "Project",
+            "ProjectMembership",
+            "ProjectSource"
+          ],
+          "rows": 6,
+          "snapshotSha256": "d81b4e54fe206423c0d2246257d2d8bc59b2479ee7fa3299b6dadf686cf1e2ae",
+          "prePostEqual": true
+        },
+        "workerRestart": "ok",
+        "cleanup": "verified"
+      },
+      "database": {
+        "postgresGatesPassed": 91,
+        "job": "success",
+        "phoneAuthentication": "passed",
+        "oid10MigrationLedger": 153
+      }
+    },
+    "images": {
+      "app": {
+        "ref": "ghcr.io/jack-kunlun/ai-project-os-app@sha256:1ebc0b85f2495d16dc5bed10298cff647d724ee827e0d591895891c4e08253fc",
+        "id": "sha256:7a814852e884cf2533a3a44021cff96bdf60cd2bff44f97378b49ad896ec10f1"
+      },
+      "worker": {
+        "ref": "ghcr.io/jack-kunlun/ai-project-os-worker@sha256:cb53246e7811b520d8c9ce9160db5a3eb3b2aaba1ac3c808d13b677e7c2d67fb",
+        "id": "sha256:60f1d995fb77e1d99d0168a82bc0c16976ab765fecb1d6f0cd8deca43de2e9b1"
+      },
+      "migrate": {
+        "ref": "ghcr.io/jack-kunlun/ai-project-os-migrate@sha256:763bb153533734b179ffc358789bde8cd08bd48bb2f62b2073ec88c8017c1556",
+        "id": "sha256:b80e09ee9c4a97d669e4a543417519847c11b9e08db0c69198b91a203fe78606"
+      }
+    }
+  },
+  "release": {
+    "url": "https://github.com/Jack-Kunlun/ai-project-os/actions/runs/47264707574",
+    "conclusion": "success",
+    "successfulAttempt": 1,
+    "receipt": "STABLE_DEPLOY_OK tag=v1.2.33 revision=87fdc89bcaf9ccd2b93be5c437dda55072acfb38 migration_count=153 backup=not-required restore=not-required",
+    "receiptLogSha256": "7dcca12a5236119d3644659d89842425f4e60a38e2a650239cd4115e3f22498e",
+    "publishedAt": "2026-12-04T04:20:47Z",
+    "github": "https://github.com/Jack-Kunlun/ai-project-os/releases/tag/v1.2.33",
+    "migrationEvidence": {
+      "sourceCount": 152,
+      "targetCount": 153,
+      "added": [
+        "prisma/migrations/20261204010000_allow_incomplete_question_presentation/migration.sql"
+      ],
+      "existingManifestsUnchanged": true,
+      "verification": "Successful deployment requires migration, principal reconciliation, exact ledger and target health before STABLE_DEPLOY_OK; raw migration output is not exported by the restricted gateway."
+    },
+    "backup": "not-required",
+    "restore": "not-required"
+  },
+  "publicHealth": {
+    "checkedAt": "2026-12-04T04:22:21.863059+00:00",
+    "health": {
+      "status": "ok",
+      "version": "1.2.33",
+      "database": "up",
+      "worker": {
+        "status": "up",
+        "heartbeatAgeMs": 4146,
+        "consecutiveFailures": 0
+      },
+      "latencyMs": 3,
+      "timestamp": "2026-12-04T04:22:19.909Z"
+    },
+    "entries": {
+      "/login": {
+        "status": 200,
+        "signedOutFinalPath": "/login"
+      },
+      "/ask": {
+        "status": 200,
+        "signedOutFinalPath": "/login"
+      }
+    }
+  },
+  "maintenance": {
+    "imageCleanup": "passed",
+    "retainedVersions": [
+      "1.2.32",
+      "1.2.33"
+    ],
+    "removedOlderImages": 3,
+    "cacheTargetBytes": 2000000000,
+    "cacheTargetMet": true,
+    "protectionVerified": true
+  },
+  "review": "Independent source review and narrow follow-up reviews accepted; no unresolved blockers.",
+  "limitations": [
+    "No real model call or production conversation deletion was performed. Behavior checks used isolated PostgreSQL and browser fixtures.",
+    "Historical requests without saved answers and unknown usage reservations were not rewritten or retried."
+  ],
+  "retainedHistory": [
+    "preflight.json",
+    "ci-first-attempt.json",
+    "../ask-recovery-feedback-20261204/acceptance.json"
+  ]
+}

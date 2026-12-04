@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { beginInquiryRead, beginInquiryRequest, clearInquirySession, finishInquiryRequest, inquiryDrafts, inquiryEpochIsCurrent, inquiryReadIsCurrent, inquiryRequestIsCurrent, invalidateInquiryReads, savedInquiryRequest, setInquiryRecovery } from "../src/lib/inquiry-session";
+import { beginInquiryRead, beginInquiryRequest, clearInquirySession, discardInquiryConversation, finishInquiryRequest, getInquirySession, inquiryDrafts, inquiryEpochIsCurrent, inquiryReadIsCurrent, inquiryRequestIsCurrent, invalidateInquiryConversationReads, invalidateInquiryReads, savedInquiryRequest, setInquiryRecovery, setInquiryState } from "../src/lib/inquiry-session";
 
 test("the full page and floating Ask share one request lock and stale completion cannot unlock a new account", () => {
   clearInquirySession();
@@ -40,6 +40,24 @@ test("older reads across Ask instances cannot replace a newer read, generated an
   assert.equal(inquiryReadIsCurrent(fourth), false);
 });
 
+test("deletion fences a hidden surface's old read without blocking other conversations or a fresh restored read", () => {
+  clearInquirySession();
+  const hiddenRead = beginInquiryRead("conversation-b")!;
+  invalidateInquiryConversationReads("conversation-a");
+  assert.equal(inquiryReadIsCurrent(hiddenRead), true);
+  invalidateInquiryConversationReads("conversation-b");
+  assert.equal(inquiryReadIsCurrent(hiddenRead), false);
+  setInquiryState({ conversation: { id: "conversation-a", title: "A", turns: [], lastTurnId: null } });
+  const anotherRead = beginInquiryRead("conversation-b")!;
+  assert.equal(discardInquiryConversation("conversation-a"), true);
+  assert.equal(inquiryReadIsCurrent(anotherRead), true, "clearing a deleted current conversation must preserve another surface's read");
+  const restoredRead = beginInquiryRead("conversation-b")!;
+  assert.equal(inquiryReadIsCurrent(restoredRead), true);
+  assert.equal(inquiryReadIsCurrent(hiddenRead), false);
+  clearInquirySession();
+  assert.equal(inquiryReadIsCurrent(restoredRead), false);
+});
+
 test("a confirmation keeps reads and other senders locked until its own execution or dismissal", () => {
   clearInquirySession();
   const prepared = beginInquiryRequest("prepare")!;
@@ -54,6 +72,29 @@ test("a confirmation keeps reads and other senders locked until its own executio
   finishInquiryRequest(executing);
   assert.ok(beginInquiryRead());
   clearInquirySession();
+});
+
+test("deleting the selected running conversation detaches late output without disturbing another conversation", () => {
+  clearInquirySession();
+  const conversation = { id: "running-conversation", title: "Running", turns: [], lastTurnId: null };
+  setInquiryState({ conversation, question: "Question" });
+  const executing = beginInquiryRequest("execute")!;
+  assert.equal(discardInquiryConversation("another-conversation"), false);
+  assert.equal(inquiryRequestIsCurrent(executing), true);
+  assert.equal(getInquirySession().historyRevision, 1, "every mounted history list must refresh even when another conversation is deleted");
+  assert.equal(getInquirySession().question, "Question");
+  assert.equal(discardInquiryConversation(conversation.id), true);
+  assert.equal(getInquirySession().historyRevision, 2);
+  assert.equal(inquiryEpochIsCurrent(executing.epoch), true);
+  assert.equal(getInquirySession().conversation, null);
+  assert.equal(getInquirySession().question, "");
+  const next = beginInquiryRequest("prepare")!;
+  setInquiryState({ conversation }, executing);
+  finishInquiryRequest(executing);
+  assert.equal(getInquirySession().conversation, null);
+  assert.equal(inquiryRequestIsCurrent(next), true);
+  clearInquirySession();
+  assert.equal(getInquirySession().historyRevision, 0);
 });
 
 test("browser recovery persistence contains only an opaque request id and is cleared at sign-out", () => {

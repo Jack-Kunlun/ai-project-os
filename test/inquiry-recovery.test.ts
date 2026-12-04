@@ -4,6 +4,8 @@ import { recoverInquiryRequest, stopInquiryRequest } from "../src/lib/inquiry-re
 import { beginInquiryConversationChange, beginInquiryRequest, clearInquirySession, getInquirySession, inquiryRequestIsCurrent, setInquiryRecovery, type InquiryRecovery } from "../src/lib/inquiry-session";
 import { InquiryResponseError } from "../src/lib/inquiry-errors";
 import { INQUIRY_STREAM_TYPE, readInquiryResponse } from "../src/lib/inquiry-stream";
+import { inquiryRequestLabel } from "../src/lib/inquiry-recovery-feedback";
+import { setInquiryState } from "../src/lib/inquiry-session";
 
 const request: InquiryRecovery = { id: "request-1", conversationId: "conversation-1", status: "stopped", question: "原问题", answer: "中断内容", scope: "all", contextName: "全量可访问内容", errorCode: "UNIFIED_QUESTION_STOPPED", canResume: true };
 const conversation = { id: request.conversationId, title: "会话", turns: [], lastTurnId: null };
@@ -40,6 +42,45 @@ test("recovering a stopped request retains its question and partial answer witho
   assert.equal(getInquirySession().preview, null);
   assert.ok(beginInquiryRequest("prepare"), "the failure does not poison a new conversation lock");
   clearInquirySession();
+});
+
+test("explicit status checks show pending and an honest terminal result without redispatch", async t => {
+  clearInquirySession();
+  let respond!: (value: Response) => void;
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", (url: string, init: RequestInit) => {
+    calls.push(`${init.method ?? "GET"} ${url}`);
+    return new Promise<Response>(resolve => { respond = resolve; });
+  });
+  const pending = recoverInquiryRequest(request.id, request.conversationId, true);
+  assert.equal(getInquirySession().recoveryCheck?.state, "checking");
+  respond(Response.json({ request: { ...request, status: "unknown", answer: "", canResume: false }, conversation }));
+  await pending;
+  assert.deepEqual(calls, [`GET /api/ask/requests/${request.id}`]);
+  const check = getInquirySession().recoveryCheck!;
+  assert.equal(check.state, "complete");
+  assert.ok(check.checkedAt);
+  assert.match(check.feedback!.summary, /仍未取得完整结果/u);
+  assert.match(check.feedback!.nextStep!, /没有可恢复的回答/u);
+  assert.equal(inquiryRequestLabel("unknown"), "结果待确认");
+  assert.equal(inquiryRequestLabel("failed"), "生成未完成");
+  assert.equal(getInquirySession().request, null);
+  beginInquiryConversationChange();
+  assert.equal(getInquirySession().recoveryCheck, null);
+});
+
+test("unavailable status lookup preserves independently loaded history and shows a failed check", async t => {
+  clearInquirySession();
+  setInquiryState({ conversation, question: "尚未发送的草稿" });
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => { calls++; return Response.json({ error: { code: "UNIFIED_QUESTION_HISTORY_UNAVAILABLE" } }, { status: 404 }); });
+  await recoverInquiryRequest(request.id, conversation.id, true);
+  assert.equal(calls, 1);
+  assert.deepEqual(getInquirySession().conversation, conversation);
+  assert.equal(getInquirySession().question, "尚未发送的草稿");
+  assert.equal(getInquirySession().recoveryCheck?.state, "failed");
+  assert.equal(getInquirySession().recovery, null);
+  assert.equal(getInquirySession().request, null);
 });
 
 test("recovery polls the original request to completion and never resends it", async t => {
@@ -102,11 +143,35 @@ test("unreachable recovery releases its lock after bounded attempts and leaves a
 });
 
 test("a stored request from another conversation cannot replace the explicitly opened conversation", async t => {
-  clearInquirySession();
   t.mock.method(globalThis, "fetch", async () => Response.json({ request, conversation }));
-  await recoverInquiryRequest(request.id, "another-conversation");
-  assert.equal(getInquirySession().conversation, null);
-  assert.equal(getInquirySession().question, "");
+  for (const explicit of [false, true]) {
+    clearInquirySession();
+    const openedConversation = { ...conversation, id: "another-conversation" };
+    setInquiryState({ conversation: openedConversation, question: "当前草稿" });
+    await recoverInquiryRequest(request.id, openedConversation.id, explicit);
+    assert.deepEqual(getInquirySession().conversation, openedConversation);
+    assert.equal(getInquirySession().question, "当前草稿");
+    assert.equal(getInquirySession().recovery, null);
+    assert.equal(getInquirySession().request, null);
+    assert.equal(getInquirySession().error, null, "an automatic stale pointer must not show an error over valid history");
+    assert.equal(getInquirySession().recoveryCheck?.state, explicit ? "failed" : undefined);
+  }
+});
+
+test("dismissing an active status check keeps it closed while original-request polling completes", async t => {
+  clearInquirySession();
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    if (calls === 2) {
+      assert.equal(getInquirySession().recoveryCheck?.state, "complete");
+      setInquiryState({ recoveryCheck: null });
+    }
+    return Response.json({ request: { ...request, status: calls === 3 ? "succeeded" : "running", errorCode: null }, conversation });
+  });
+  await recoverInquiryRequest(request.id, request.conversationId, true);
+  assert.equal(calls, 3);
+  assert.equal(getInquirySession().recoveryCheck, null);
   assert.equal(getInquirySession().recovery, null);
   assert.equal(getInquirySession().request, null);
 });

@@ -1211,6 +1211,9 @@ function safeProviderRequestId(value: string | null): string | null {
 function safeFailureCode(error: unknown): string {
   if (error instanceof UnifiedQuestionError) return error.code;
   if (error instanceof AiEntitlementError) return error.code;
+  if (error instanceof Error && (error.message === "UNIFIED_QUESTION_INVALID_MODEL_OUTPUT"
+    || error.message === "UNIFIED_QUESTION_INVALID_CITATION"
+    || error.message === "UNIFIED_QUESTION_OUTPUT_TRUNCATED")) return error.message;
   if (error instanceof ProviderTransportError) {
     if (error.providerQuotaExceeded) return "AI_PROVIDER_QUOTA_EXHAUSTED";
     if (error.code === "AI_PROVIDER_RATE_LIMITED") return "AI_PROVIDER_RATE_LIMITED";
@@ -1665,7 +1668,19 @@ export async function getUnifiedQuestionConversation(conversationIdInput: unknow
   return authorizedConversation(actorValue, canonicalId(conversationIdInput), db);
 }
 
-export async function updateUnifiedQuestionPresentation(conversationIdInput: unknown, input: unknown, actorValue: unknown, db: PrismaClient = getDb()) {
+type UnifiedQuestionPresentationResponse = Readonly<{
+  presentation: Readonly<{
+    id: string;
+    deleted: boolean;
+    presentationRevision: number;
+    title?: string;
+    pinned?: boolean;
+    archived?: boolean;
+  }>;
+}>;
+
+export async function updateUnifiedQuestionPresentation(conversationIdInput: unknown, input: unknown, actorValue: unknown,
+  db: PrismaClient = getDb()): Promise<UnifiedQuestionPresentationResponse> {
   assertActorShape(actorValue);
   const conversationId = canonicalId(conversationIdInput);
   const parsed = unifiedQuestionPresentationSchema.safeParse(input);
@@ -1673,14 +1688,64 @@ export async function updateUnifiedQuestionPresentation(conversationIdInput: unk
   return db.$transaction(async tx => {
     await lockActorAccess(tx, actorValue.id);
     const actor = await currentActor(tx, actorValue);
-    const conversation = await tx.unifiedQuestionConversation.findFirst({ where: { id: conversationId, ownerUserId: actor.id, headTurnId: { not: null } } });
+    const ownedRows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT "id" FROM "UnifiedQuestionConversation"
+      WHERE "ownerUserId" = ${actor.id}::uuid AND "id" = ${conversationId}::uuid FOR UPDATE
+    `);
+    if (ownedRows.length === 0) return fail("UNIFIED_QUESTION_HISTORY_UNAVAILABLE");
+    const previous = await presentation(tx, actor.id, conversationId);
+    const hasOtherPresentationFields = parsed.data.title !== undefined || parsed.data.pinned !== undefined || parsed.data.archived !== undefined;
+    const deletionOnly = parsed.data.deleted === true && !hasOtherPresentationFields;
+    const restoreOnly = parsed.data.deleted === false && !hasOtherPresentationFields;
+    if (deletionOnly) {
+      if (previous?.deleted) {
+        return Object.freeze({ presentation: Object.freeze({ id: conversationId, deleted: true, presentationRevision: previous.revision }) });
+      }
+      const revision = (previous?.revision ?? 0) + 1;
+      await mutationContext(tx);
+      await tx.unifiedQuestionPresentationRevision.create({ data: {
+        ownerUserId: actor.id, conversationId, revision, title: previous?.title ?? null,
+        pinned: previous?.pinned ?? false, archived: previous?.archived ?? false, deleted: true, createdAt: await databaseNow(tx),
+      } });
+      return Object.freeze({ presentation: Object.freeze({ id: conversationId, deleted: true, presentationRevision: revision }) });
+    }
+    const conversation = await tx.unifiedQuestionConversation.findFirst({ where: { id: conversationId, ownerUserId: actor.id } });
     if (!conversation) return fail("UNIFIED_QUESTION_HISTORY_UNAVAILABLE");
+    if (restoreOnly && previous?.deleted && conversation.headTurnId === null) {
+      const consumedConfirmation = await tx.unifiedQuestionConfirmation.findFirst({
+        where: { ownerUserId: actor.id, conversationId, status: "consumed" }, select: { id: true },
+      });
+      if (!consumedConfirmation) {
+        if (previous.revision !== parsed.data.expectedRevision) return fail("UNIFIED_QUESTION_CONFLICT");
+        const revision = previous.revision + 1;
+        await mutationContext(tx);
+        await tx.unifiedQuestionPresentationRevision.create({ data: {
+          ownerUserId: actor.id, conversationId, revision, title: previous.title,
+          pinned: previous.pinned, archived: previous.archived, deleted: false, createdAt: await databaseNow(tx),
+        } });
+        return Object.freeze({ presentation: Object.freeze({ id: conversationId, deleted: false, presentationRevision: revision }) });
+      }
+    }
+    let pendingProjectIds: string[] = [];
+    if (conversation.headTurnId === null) {
+      const latest = await tx.unifiedQuestionConfirmation.findFirst({
+        where: { ownerUserId: actor.id, conversationId, status: "consumed" },
+        orderBy: [{ consumedAt: "desc" }, { id: "desc" }],
+        select: { scopeProjectIds: true, sourceSnapshots: true, audit: { select: { status: true } } },
+      });
+      if (!latest?.audit || latest.audit.status === "succeeded") return fail("UNIFIED_QUESTION_HISTORY_UNAVAILABLE");
+      const snapshots = Array.isArray(latest.sourceSnapshots)
+        ? latest.sourceSnapshots as unknown as UnifiedQuestionCitationSnapshot[] : [];
+      pendingProjectIds = [...new Set([...latest.scopeProjectIds, ...citationProjectIds(snapshots)])];
+      await lockProjects(tx, pendingProjectIds);
+      try { await verifyHistoryProjects(actor, pendingProjectIds, tx); }
+      catch { return fail("UNIFIED_QUESTION_HISTORY_UNAVAILABLE"); }
+    }
     const metadata = await tx.unifiedQuestionTurn.findMany({ where: { ownerUserId: actor.id, conversationId }, select: { projectIds: true } });
     const projectIds = metadata.flatMap(turn => turn.projectIds);
-    await lockProjects(tx, projectIds);
+    await lockProjects(tx, [...projectIds, ...pendingProjectIds]);
     try { await verifyHistoryProjects(actor, projectIds, tx); }
     catch { return fail("UNIFIED_QUESTION_HISTORY_UNAVAILABLE"); }
-    const previous = await presentation(tx, actor.id, conversationId);
     if ((previous?.revision ?? 0) !== parsed.data.expectedRevision) return fail("UNIFIED_QUESTION_CONFLICT");
     const title = parsed.data.title ?? previous?.title ?? null;
     const pinned = parsed.data.pinned ?? previous?.pinned ?? false;
@@ -1759,7 +1824,8 @@ export async function listUnifiedQuestionConversations(input: Readonly<{ search?
         ORDER BY confirmation."consumedAt" DESC, confirmation."id" DESC LIMIT 1
       ) pending ON true
       WHERE c."ownerUserId" = ${actor.id}::uuid
-        AND (c."headTurnId" IS NOT NULL OR (pending."id" IS NOT NULL AND pending."status" <> 'succeeded'::"UnifiedQuestionAuditStatus"))
+        AND (c."headTurnId" IS NOT NULL OR (pending."id" IS NOT NULL AND pending."status" <> 'succeeded'::"UnifiedQuestionAuditStatus")
+          OR (${view}::text = 'deleted' AND COALESCE(display."deleted", false)))
         AND CASE WHEN ${view}::text = 'deleted' THEN COALESCE(display."deleted", false)
           WHEN ${view}::text = 'archived' THEN NOT COALESCE(display."deleted", false) AND COALESCE(display."archived", false)
           ELSE NOT COALESCE(display."deleted", false) AND NOT COALESCE(display."archived", false) END

@@ -23,8 +23,10 @@ for (const surface of ["page", "floating"] as const) {
     finally { await anonymous.close(); }
     const model = { providerName: "Recovery fixture", modelId: "isolated-recovery-model", quotaMultiplierBps: 10_000, maxOutputTokens: 2048 };
     const requests = new Map<string, InquiryRecovery>(), replies = new Map<string, ServerResponse>(), conversations = new Map<string, Conversation>();
-    let currentId = "", executeCount = 0, stopCount = 0, quota = false, expectNewConversation = false;
+    let currentId = "", executeCount = 0, stopCount = 0, quota = false, expectNewConversation = false, rejectDelete = false;
     let statusGate: { id: string; wait: Promise<void> } | undefined, releaseStatus: (() => void) | undefined, statusReadStarted = false;
+    let conversationGate: { id: string; wait: Promise<void> } | undefined, releaseConversation: (() => void) | undefined, conversationReadStarted = false;
+    let deleteGate: { id: string; wait: Promise<void> } | undefined, releaseDelete: (() => void) | undefined, deleteStarted = false;
     const server = createServer((request, reply) => {
       const headers = { "access-control-allow-origin": new URL(page.url()).origin, "access-control-allow-credentials": "true" };
       if (request.method === "OPTIONS") { reply.writeHead(204, { ...headers, "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type,accept" }); reply.end(); return; }
@@ -43,8 +45,25 @@ for (const surface of ["page", "floating"] as const) {
     };
     try {
       await page.route("**/api/ask/sources*", route => route.fulfill({ json: { sources: [], model } }));
-      await page.route("**/api/ask/conversations?*", route => route.fulfill({ json: { conversations: [...conversations.values()].map(item => ({ ...item, turnCount: item.turns.length })), pagination: { page: 1, totalPages: 1, total: conversations.size } } }));
-      await page.route(/\/api\/ask\/conversations\/[^/?]+$/, route => route.fulfill({ json: { conversation: conversations.get(new URL(route.request().url()).pathname.split("/").at(-1)!) } }));
+      await page.route("**/api/ask/conversations?*", route => {
+        const deleted = new URL(route.request().url()).searchParams.get("view") === "deleted";
+        const rows = [...conversations.values()].filter(item => !!item.deleted === deleted).map(item => ({ ...item, turnCount: item.turns.length, status: item.currentRequestId ? requests.get(item.currentRequestId)?.status : null }));
+        return route.fulfill({ json: { conversations: rows, pagination: { page: 1, totalPages: 1, total: rows.length } } });
+      });
+      await page.route(/\/api\/ask\/conversations\/[^/?]+$/, async route => {
+        const conversation = conversations.get(new URL(route.request().url()).pathname.split("/").at(-1)!)!;
+        if (route.request().method() === "PATCH") {
+          if (rejectDelete) return route.fulfill({ status: 404, json: { error: { code: "UNIFIED_QUESTION_HISTORY_UNAVAILABLE" } } });
+          const { expectedRevision, ...patch } = route.request().postDataJSON();
+          expect(expectedRevision).toBe(conversation.presentationRevision ?? 0);
+          Object.assign(conversation, patch, { presentationRevision: expectedRevision + 1 });
+          if (deleteGate?.id === conversation.id) { deleteStarted = true; await deleteGate.wait; }
+          return route.fulfill({ json: { presentation: { id: conversation.id, ...(patch.deleted === true ? {} : { title: conversation.title, pinned: false, archived: false }), deleted: conversation.deleted, presentationRevision: conversation.presentationRevision } } });
+        }
+        const snapshot = structuredClone(conversation);
+        if (conversationGate?.id === conversation.id) { conversationReadStarted = true; await conversationGate.wait; }
+        return route.fulfill({ json: { conversation: snapshot } });
+      });
       await page.route("**/api/ask/requests/*", async route => {
         const id = new URL(route.request().url()).pathname.split("/").at(-1)!, request = requests.get(id)!;
         if (route.request().method() === "POST") { expect(route.request().postDataJSON()).toEqual({ action: "stop" }); stopCount++; request.status = "stopped"; request.canResume = true; request.errorCode = "UNIFIED_QUESTION_STOPPED"; replies.get(id)?.end(); }
@@ -93,7 +112,7 @@ for (const surface of ["page", "floating"] as const) {
       await expect(view.locator("[data-inquiry-recovery]")).toContainText(partial);
       await expect(view.getByRole("button", { name: "继续回答", exact: true })).toBeEnabled();
       expect(stopCount).toBe(1); expect(executeCount).toBe(1);
-      await view.getByRole("button", { name: "关闭提示", exact: true }).click();
+      await page.locator("[data-inquiry-notification]").getByRole("button", { name: "关闭提示", exact: true }).click();
       await expectR02NoAccessibilityViolations(page, `${surface} stopped`);
       await view.getByRole("button", { name: "继续回答", exact: true }).click();
       await expect.poll(() => executeCount).toBe(2); await expect.poll(() => replies.has(currentId)).toBe(true);
@@ -103,18 +122,26 @@ for (const surface of ["page", "floating"] as const) {
       await expect(view.getByRole("article", { name: "第 1 轮", exact: true })).toContainText(`${partial}接着完成后续内容。`);
       const before = await view.locator('[aria-label="会话内容"]').boundingBox();
       quota = true; await input.fill("测试额度不足"); await view.getByRole("button", { name: "发送", exact: true }).click();
-      await expect(view.getByRole("alert")).toContainText("平台额度不足");
-      await expect(view.getByRole("link", { name: "查看额度与账单", exact: true })).toHaveAttribute("href", "/credits");
+      await expect(page.locator("[data-inquiry-notification]").getByRole("alert")).toContainText("平台额度不足");
+      await expect(page.locator("[data-inquiry-notification]").getByRole("link", { name: "查看额度与账单", exact: true })).toHaveAttribute("href", "/credits");
       await expect(input).toBeEnabled();
+      const notification = page.locator("[data-inquiry-notification]");
+      const noticeBox = (await notification.boundingBox())!;
+      expect(noticeBox.y).toBeGreaterThanOrEqual(15);
+      expect(noticeBox.y).toBeLessThanOrEqual(17);
+      expect(page.viewportSize()!.width - noticeBox.x - noticeBox.width).toBeGreaterThanOrEqual(15);
+      expect(page.viewportSize()!.width - noticeBox.x - noticeBox.width).toBeLessThanOrEqual(17);
+      expect(await notification.evaluate(element => element.matches(":popover-open"))).toBe(true);
       const after = await view.locator('[aria-label="会话内容"]').boundingBox();
       expect(Math.abs(after!.height - before!.height)).toBeLessThan(3);
       await expectR02NoHorizontalOverflow(page, `${surface} quota notification`);
       await expectR02NoAccessibilityViolations(page, `${surface} quota notification`);
       await page.screenshot({ path: info.outputPath(`${surface}-quota-notification.png`), fullPage: true });
-      await view.getByRole("button", { name: "关闭提示", exact: true }).click();
+      await page.locator("[data-inquiry-notification]").getByRole("button", { name: "关闭提示", exact: true }).click();
       statusGate = { id: currentId, wait: new Promise<void>(resolve => { releaseStatus = resolve; }) };
-      await view.locator("[data-inquiry-recovery]").getByRole("button", { name: "核对生成状态", exact: true }).click();
+      await view.locator("[data-inquiry-recovery]").getByRole("button", { name: "查询最新状态", exact: true }).click();
       await expect.poll(() => statusReadStarted).toBe(true);
+      await expect(page.locator("[data-inquiry-notification]")).toContainText("正在查询原请求");
       await expect(view.getByRole("button", { name: "新建会话", exact: true })).toBeEnabled();
       await view.getByRole("button", { name: "新建会话", exact: true }).click();
       await expect(view.locator("[data-inquiry-recovery]")).toHaveCount(0);
@@ -125,6 +152,163 @@ for (const surface of ["page", "floating"] as const) {
       await expect.poll(() => replies.has(currentId)).toBe(true); releaseStatus!(); statusGate = undefined;
       finish(currentId, "新会话正常完成。");
       await expect(view.getByRole("article", { name: "第 1 轮", exact: true })).toContainText("新会话正常完成。");
-    } finally { releaseStatus?.(); for (const reply of replies.values()) reply.end(); server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
+
+      const terminalId = randomUUID(), terminalConversation = randomUUID(), terminalTitle = "旧请求没有完整回答";
+      conversations.set(terminalConversation, { id: terminalConversation, title: terminalTitle, turns: [], lastTurnId: null, currentRequestId: terminalId });
+      requests.set(terminalId, { id: terminalId, conversationId: terminalConversation, status: "unknown", question: terminalTitle, answer: "", scope: "all", contextName: "全量可访问内容", errorCode: "UNIFIED_QUESTION_PROVIDER_UNCERTAIN", canResume: false });
+      if (surface === "floating") await view.getByRole("button", { name: "展开最近会话", exact: true }).click();
+      const rail = view.getByRole("complementary", { name: "最近会话", exact: true });
+      await rail.getByRole("textbox", { name: "搜索历史会话", exact: true }).fill(terminalTitle);
+      const row = rail.getByRole("button").filter({ hasText: terminalTitle });
+      await expect(row).toContainText("结果待确认");
+      await expect(rail).not.toContainText("可恢复");
+      await row.click();
+      const saved = view.locator("[data-inquiry-recovery]");
+      await expect(saved).toContainText("服务器没有可恢复的回答");
+      const beforeChecks = executeCount;
+      await saved.getByRole("button", { name: "查询最新状态", exact: true }).click();
+      await expect(page.locator("[data-inquiry-notification]")).toContainText("查询完成：仍未取得完整结果");
+      await expect(page.locator("[data-inquiry-notification]")).toContainText("查询时间");
+      expect(executeCount).toBe(beforeChecks);
+      await page.screenshot({ path: info.outputPath(`${surface}-unknown-query-result.png`), fullPage: true });
+      const menu = rail.getByRole("button", { name: `会话操作 · ${terminalTitle}`, exact: true });
+      rejectDelete = true;
+      await menu.click(); await page.getByRole("button", { name: "移至回收站", exact: true }).click();
+      await expect(page.locator("[data-inquiry-notification]")).toContainText("会话不存在或当前不可访问");
+      await expect(row).toBeVisible();
+      await expect(saved).toBeVisible();
+      rejectDelete = false;
+      await menu.click(); await page.getByRole("button", { name: "移至回收站", exact: true }).click();
+      await expect(row).toHaveCount(0);
+      await expect(saved).toHaveCount(0);
+      if (surface === "page") await expect(page).toHaveURL(/\/ask$/u);
+      await rail.getByRole("combobox", { name: "会话列表", exact: true }).selectOption("deleted");
+      await expect(row).toBeVisible(); await row.click();
+      await expect(view).toContainText("此会话位于回收站");
+      await expect(page.locator("[data-inquiry-notification]")).toHaveCount(0);
+      await menu.click(); await page.getByRole("button", { name: "恢复会话", exact: true }).click();
+      await expect(row).toHaveCount(0);
+      await rail.getByRole("combobox", { name: "会话列表", exact: true }).selectOption("active");
+      await expect(row).toBeVisible();
+      expect(executeCount).toBe(beforeChecks);
+
+      const loadingId = randomUUID(), loadingTurnId = randomUUID(), loadingTitle = "加载中的会话也可以删除";
+      conversations.set(loadingId, { id: loadingId, title: loadingTitle, turns: [{ id: loadingTurnId, sequence: 1, scope: "all", contextName: "全量可访问内容", question: loadingTitle, answer: "删除前的历史回答", modelId: model.modelId, providerName: model.providerName, createdAt: new Date().toISOString(), citations: [] }], lastTurnId: loadingTurnId });
+      conversationGate = { id: loadingId, wait: new Promise<void>(resolve => { releaseConversation = resolve; }) };
+      await rail.getByRole("textbox", { name: "搜索历史会话", exact: true }).fill(loadingTitle);
+      await rail.getByRole("button").filter({ hasText: loadingTitle }).click();
+      await expect.poll(() => conversationReadStarted).toBe(true);
+      await rail.getByRole("button", { name: `会话操作 · ${loadingTitle}`, exact: true }).click();
+      await page.getByRole("button", { name: "移至回收站", exact: true }).click();
+      await expect(view).not.toContainText("正在打开完整会话");
+      const lateRead = page.waitForResponse(response => response.request().method() === "GET" && response.url().endsWith(`/api/ask/conversations/${loadingId}`));
+      releaseConversation!(); conversationGate = undefined;
+      await (await lateRead).finished();
+      await page.evaluate(async () => { await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); });
+      await expect(view).not.toContainText(loadingTitle);
+      if (surface === "page") await expect(page).toHaveURL(/\/ask$/u);
+
+      await rail.getByRole("textbox", { name: "搜索历史会话", exact: true }).fill("");
+      await view.getByRole("button", { name: "新建会话", exact: true }).click();
+      const runningTitle = "生成中也可以删除";
+      await input.fill(runningTitle); await view.getByRole("button", { name: "发送", exact: true }).click();
+      await expect.poll(() => replies.has(currentId)).toBe(true);
+      const deletedRequest = currentId, deletedConversation = requests.get(deletedRequest)!.conversationId;
+      const stoppedBeforeDeletion = stopCount;
+      emit(deletedRequest, { type: "started" });
+      emit(deletedRequest, { type: "delta", text: "尚在生成的部分回答" });
+      await expect(view.locator("[data-inquiry-preview]")).toContainText("尚在生成");
+      const runningMenu = rail.getByRole("button", { name: `会话操作 · ${runningTitle}`, exact: true });
+      await expect(runningMenu).toBeEnabled();
+      await runningMenu.click();
+      await page.getByRole("button", { name: "移至回收站", exact: true }).click();
+      await expect(view.locator("[data-inquiry-preview]")).toHaveCount(0);
+      await expect(runningMenu).toHaveCount(0);
+      await expect(input).toBeEnabled();
+      expect(conversations.get(deletedConversation)!.deleted).toBe(true);
+      await input.fill("删除后继续新问题"); await view.getByRole("button", { name: "发送", exact: true }).click();
+      await expect.poll(() => currentId !== deletedRequest && replies.has(currentId)).toBe(true);
+      finish(deletedRequest, "旧请求的延迟完成不应重新打开已删除会话。");
+      finish(currentId, "新问题正常完成。");
+      await expect(view.getByRole("article", { name: "第 1 轮", exact: true })).toContainText("新问题正常完成");
+      await expect(view).not.toContainText("旧请求的延迟完成");
+      expect(stopCount).toBe(stoppedBeforeDeletion);
+
+      if (surface === "floating") {
+        await view.getByRole("button", { name: "新建会话", exact: true }).click();
+        await expect(input).toBeFocused();
+        const handoffId = randomUUID(), handoffTitle = "跨页面删除不能被隐藏浮窗重新打开";
+        conversations.set(handoffId, { ...conversations.get(loadingId)!, id: handoffId, title: handoffTitle, deleted: false, presentationRevision: 0 });
+        conversationReadStarted = false;
+        conversationGate = { id: handoffId, wait: new Promise<void>(resolve => { releaseConversation = resolve; }) };
+        await rail.getByRole("textbox", { name: "搜索历史会话", exact: true }).fill(handoffTitle);
+        await expect(rail.getByRole("textbox", { name: "搜索历史会话", exact: true })).toHaveValue(handoffTitle);
+        await expect(input).toHaveValue("");
+        await rail.getByRole("button").filter({ hasText: handoffTitle }).click();
+        await expect.poll(() => conversationReadStarted).toBe(true);
+        await page.getByRole("link", { name: "在完整页面打开", exact: true }).click();
+        await expect(page).toHaveURL(/\/ask$/u);
+        const full = page.locator("[data-ask-page]"), fullRail = full.getByRole("complementary", { name: "最近会话", exact: true });
+        deleteGate = { id: handoffId, wait: new Promise<void>(resolve => { releaseDelete = resolve; }) };
+        await fullRail.getByRole("button", { name: `会话操作 · ${handoffTitle}`, exact: true }).click();
+        await page.getByRole("button", { name: "移至回收站", exact: true }).click();
+        await expect.poll(() => deleteStarted).toBe(true);
+        await page.getByRole("button", { name: "打开导航", exact: true }).click();
+        await page.getByRole("link", { name: "工作台", exact: true }).click();
+        await expect(page).toHaveURL(/\/dashboard$/u);
+        await expect(full).toHaveCount(0);
+        const lateDelete = page.waitForResponse(response => response.request().method() === "PATCH" && response.url().endsWith(`/api/ask/conversations/${handoffId}`));
+        const refreshedFloatingHistory = page.waitForResponse(response => {
+          const url = new URL(response.url());
+          return response.request().method() === "GET" && url.pathname === "/api/ask/conversations" && url.searchParams.get("search") === handoffTitle;
+        });
+        releaseDelete!(); deleteGate = undefined;
+        await (await lateDelete).finished();
+        await (await refreshedFloatingHistory).finished();
+        await page.evaluate(async () => { await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); });
+        const lateHandoff = page.waitForResponse(response => response.request().method() === "GET" && response.url().endsWith(`/api/ask/conversations/${handoffId}`));
+        releaseConversation!(); conversationGate = undefined;
+        await (await lateHandoff).finished();
+        await page.evaluate(async () => { await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); });
+        await open();
+        await expect(rail.getByRole("button").filter({ hasText: handoffTitle })).toHaveCount(0);
+        await expect(view.locator('section[aria-label="会话"]')).not.toContainText(handoffTitle);
+        await expect(view.locator('section[aria-label="会话"]')).not.toContainText("删除前的历史回答");
+        quota = true;
+        await view.getByRole("textbox", { name: "输入问题", exact: true }).fill("切换页面的额度提示只出现一次");
+        await view.getByRole("button", { name: "发送", exact: true }).click();
+        await expect(page.locator("[data-inquiry-notification]")).toHaveCount(1);
+        await expect(page.locator("[data-inquiry-notification]")).toContainText("平台额度不足");
+        await expect(page.getByRole("link", { name: "在完整页面打开", exact: true })).toHaveAttribute("aria-disabled", "false");
+        // The top-layer notice overlaps this mobile toolbar; keyboard navigation
+        // keeps the notice open so the handoff can verify its single owner.
+        await page.getByRole("link", { name: "在完整页面打开", exact: true }).focus();
+        await page.getByRole("link", { name: "在完整页面打开", exact: true }).press("Enter");
+        await expect(page).toHaveURL(/\/ask\?conversation=/u);
+        await expect(page.locator("[data-inquiry-notification]")).toHaveCount(1);
+        await expect(page.locator("[data-inquiry-notification]")).toContainText("平台额度不足");
+        await page.locator("[data-inquiry-notification]").getByRole("button", { name: "关闭提示", exact: true }).click();
+        // Returning via navigation while the floating lookup is still pending
+        // keeps its workspace mounted, but the full page owns the notification.
+        await page.getByRole("button", { name: "打开导航", exact: true }).click();
+        await page.getByRole("link", { name: "智能问答", exact: true }).click();
+        await expect(page).toHaveURL(/\/ask$/u);
+        await page.getByRole("button", { name: "打开导航", exact: true }).click();
+        await page.getByRole("link", { name: "工作台", exact: true }).click();
+        await open();
+        statusReadStarted = false;
+        statusGate = { id: currentId, wait: new Promise<void>(resolve => { releaseStatus = resolve; }) };
+        await view.locator("[data-inquiry-recovery]").getByRole("button", { name: "查询最新状态", exact: true }).click();
+        await expect.poll(() => statusReadStarted).toBe(true);
+        await page.goBack();
+        await expect(page).toHaveURL(/\/ask$/u);
+        await expect(page.locator("[data-ask-page]")).toBeVisible();
+        await expect(page.locator("[data-inquiry-notification]")).toHaveCount(1);
+        await expect(page.locator("[data-inquiry-notification]")).toContainText("正在查询原请求");
+        releaseStatus!(); statusGate = undefined;
+        await expect(page.locator("[data-inquiry-notification]")).toContainText("查询完成");
+        await expect(page.locator("[data-inquiry-notification]")).toHaveCount(1);
+      }
+    } finally { releaseStatus?.(); releaseConversation?.(); releaseDelete?.(); for (const reply of replies.values()) reply.end(); server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
   });
 }

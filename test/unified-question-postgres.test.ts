@@ -252,6 +252,33 @@ test("unified question migration installs guards and hides entire histories afte
     assert.deepEqual(hiddenList.conversations, []);
     await assert.rejects(() => updateUnifiedQuestionPresentation(conversationId, { expectedRevision: 3, pinned: true }, owner, db),
       (error: unknown) => unifiedCode(error) === "UNIFIED_QUESTION_HISTORY_UNAVAILABLE");
+    await assert.rejects(() => updateUnifiedQuestionPresentation(conversationId,
+      { expectedRevision: 8, deleted: true, title: "不可通过删除绕过来源权限" }, owner, db),
+    (error: unknown) => unifiedCode(error) === "UNIFIED_QUESTION_HISTORY_UNAVAILABLE");
+    await assert.rejects(() => updateUnifiedQuestionPresentation(conversationId,
+      { expectedRevision: 0, deleted: true }, { id: otherId, role: "user", accountAccessVersion: 1 }, db),
+    (error: unknown) => unifiedCode(error) === "UNIFIED_QUESTION_HISTORY_UNAVAILABLE");
+    const beforeDeletionPresentation = await db.unifiedQuestionPresentationRevision.findFirstOrThrow({
+      where: { ownerUserId: owner.id, conversationId }, orderBy: { revision: "desc" },
+    });
+    const trashResult = await updateUnifiedQuestionPresentation(conversationId, { expectedRevision: 0, deleted: true }, owner, db);
+    assert.deepEqual(Object.keys(trashResult.presentation).sort(), ["deleted", "id", "presentationRevision"],
+      "deletion-only response does not return protected presentation or conversation content");
+    assert.equal(trashResult.presentation.deleted, true);
+    assert.equal(trashResult.presentation.presentationRevision, 9);
+    const repeatedTrash = await updateUnifiedQuestionPresentation(conversationId, { expectedRevision: 0, deleted: true }, owner, db);
+    assert.equal(repeatedTrash.presentation.presentationRevision, 9, "stale repeated deletion is idempotent");
+    const latestPresentation = await db.unifiedQuestionPresentationRevision.findFirstOrThrow({
+      where: { ownerUserId: owner.id, conversationId }, orderBy: { revision: "desc" },
+    });
+    assert.equal(latestPresentation.title, beforeDeletionPresentation.title);
+    assert.equal(latestPresentation.pinned, beforeDeletionPresentation.pinned);
+    assert.equal(latestPresentation.archived, beforeDeletionPresentation.archived);
+    assert.equal(latestPresentation.deleted, true);
+    const hiddenDeletedList = await listUnifiedQuestionConversations({ view: "deleted" }, owner, db) as {
+      conversations: Array<{ id: string }>; pagination: { total: number };
+    };
+    assert.deepEqual(hiddenDeletedList.conversations, [], "deletion does not expose revoked project histories in the list");
     await assert.rejects(() => getUnifiedQuestionConversation(conversationId, owner, db), (error: unknown) =>
       error instanceof UnifiedQuestionError && error.code === "UNIFIED_QUESTION_HISTORY_UNAVAILABLE");
     await assert.rejects(() => prepareUnifiedQuestion({
@@ -286,7 +313,7 @@ test(
     const originalMasterKeyPath = process.env.AI_PROJECT_OS_MASTER_KEY_FILE;
     const keyFixture = await createSecureMasterKeyFixture();
     let dispatches = 0;
-    let providerOutcome: "success" | "unknown" | "invalidCitation" | "streamEof" | "intermediateUsage" = "success";
+    let providerOutcome: "success" | "unknown" | "invalidCitation" | "invalidModelOutput" | "streamEof" | "intermediateUsage" = "success";
     const personalOriginal = "青松迁移方案：先核对备份，再验证切换并保留回滚窗口。";
     const personalRevisionOne = "青松迁移方案更新：核对备份、验证切换，保留完整回滚窗口。";
     const personalRevisionTwo = "青松迁移方案再次更新：确认备份、演练切换并保留审批记录。";
@@ -475,7 +502,7 @@ test(
               } else {
                 await firstPreviewReceived;
                 if (providerOutcome === "streamEof") { controller.close(); return; }
-                const remainder = `模型答案-${dispatches}","citations":["${providerOutcome === "invalidCitation" ? "s8" : citationId}"]}`;
+                const remainder = providerOutcome === "invalidModelOutput" ? "" : `模型答案-${dispatches}","citations":["${providerOutcome === "invalidCitation" ? "s8" : citationId}"]}`;
                 const finalUsage = providerOutcome === "intermediateUsage" ? "" : `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 32, completion_tokens: 12 } })}\n\n`;
                 controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: remainder }, finish_reason: "stop" }] })}\n\n${finalUsage}data: [DONE]\n\n`));
                 controller.close();
@@ -857,6 +884,109 @@ test(
       assert.equal(unknownReservation.status, "held");
       assert.equal(unknownReservation.reconciliationRequired, true);
       assert.equal(unknownAudit.status, "unknown");
+      const auditBeforePresentation = await db.unifiedQuestionAudit.findUniqueOrThrow({
+        where: { ownerUserId_confirmationId: { ownerUserId: owner.id, confirmationId: unknownPrepared.confirmationId } },
+      });
+      const reservationBeforePresentation = await db.platformTokenReservation.findFirstOrThrow({
+        where: { userId: owner.id, unifiedQuestionConfirmationId: unknownPrepared.confirmationId },
+      });
+      const dispatchesBeforePresentation = dispatches;
+      const trashed = await updateUnifiedQuestionPresentation(unknownPrepared.conversationId,
+        { expectedRevision: 99, deleted: true }, owner, db);
+      assert.equal(trashed.presentation.deleted, true, "an audited zero-turn failure can move to trash");
+      assert.equal(trashed.presentation.presentationRevision, 1);
+      const trashList = await listUnifiedQuestionConversations({ view: "deleted" }, owner, db) as { conversations: Array<{ id: string }> };
+      assert.ok(trashList.conversations.some(row => row.id === unknownPrepared.conversationId));
+      const repeatedTrash = await updateUnifiedQuestionPresentation(unknownPrepared.conversationId,
+        { expectedRevision: 0, deleted: true }, owner, db);
+      assert.equal(repeatedTrash.presentation.presentationRevision, 1, "stale repeated deletion does not append a revision");
+      await assert.rejects(() => updateUnifiedQuestionPresentation(unknownPrepared.conversationId,
+        { expectedRevision: 0, deleted: false }, owner, db),
+      (error: unknown) => unifiedCode(error) === "UNIFIED_QUESTION_CONFLICT");
+      const foreignActor = { id: randomUUID(), role: "user" as const, accountAccessVersion: 1 };
+      await db.appUser.create({ data: { id: foreignActor.id, username: `uq_foreign_${suffix}`, role: "user" } });
+      await assert.rejects(() => updateUnifiedQuestionPresentation(unknownPrepared.conversationId,
+        { expectedRevision: 1, deleted: false }, foreignActor, db),
+      (error: unknown) => unifiedCode(error) === "UNIFIED_QUESTION_HISTORY_UNAVAILABLE");
+      const restored = await updateUnifiedQuestionPresentation(unknownPrepared.conversationId,
+        { expectedRevision: 1, deleted: false }, owner, db);
+      assert.equal(restored.presentation.deleted, false);
+      assert.equal(restored.presentation.presentationRevision, 2);
+      const auditAfterPresentation = await db.unifiedQuestionAudit.findUniqueOrThrow({
+        where: { ownerUserId_confirmationId: { ownerUserId: owner.id, confirmationId: unknownPrepared.confirmationId } },
+      });
+      const reservationAfterPresentation = await db.platformTokenReservation.findFirstOrThrow({
+        where: { userId: owner.id, unifiedQuestionConfirmationId: unknownPrepared.confirmationId },
+      });
+      assert.deepEqual(auditAfterPresentation, auditBeforePresentation, "trash and restore never modify the original provider audit");
+      assert.deepEqual(reservationAfterPresentation, reservationBeforePresentation, "trash and restore never settle or release the held reservation");
+
+      const draftOnly = (await prepareUnifiedQuestion({
+        phase: "prepare", expectedLastTurnId: null, scope: "personal", focusDocumentId: personalDocument.id,
+        question: unknownQuestion, clientKey: `uq-presentation-draft-${randomUUID()}`,
+      }, owner, db) as Prepared).confirmation;
+      const draftTrash = await updateUnifiedQuestionPresentation(draftOnly.conversationId,
+        { expectedRevision: 0, deleted: true }, owner, db);
+      assert.equal(draftTrash.presentation.deleted, true, "an owned pure draft can be trashed");
+      assert.equal(draftTrash.presentation.presentationRevision, 1);
+      const deletedDraft = await getUnifiedQuestionConversation(draftOnly.conversationId, owner, db) as {
+        conversation: { deleted: boolean; turns: unknown[]; currentRequestId: string | null; currentRequestStatus: string | null };
+      };
+      assert.equal(deletedDraft.conversation.deleted, true, "the owned trashed session remains openable from the trash view");
+      assert.deepEqual(deletedDraft.conversation.turns, [], "an issued draft exposes no generated content");
+      assert.equal(deletedDraft.conversation.currentRequestId, null);
+      assert.equal(deletedDraft.conversation.currentRequestStatus, null);
+      const deletedDraftList = await listUnifiedQuestionConversations({ view: "deleted" }, owner, db) as { conversations: Array<{ id: string }> };
+      assert.ok(deletedDraftList.conversations.some(row => row.id === draftOnly.conversationId), "trash view includes pure deleted drafts");
+      const restoredDraft = await updateUnifiedQuestionPresentation(draftOnly.conversationId,
+        { expectedRevision: 1, deleted: false }, owner, db);
+      assert.equal(restoredDraft.presentation.deleted, false, "an owned pure draft can be restored without exposing its content");
+      assert.equal(restoredDraft.presentation.presentationRevision, 2);
+      const activeDraftList = await listUnifiedQuestionConversations({}, owner, db) as { conversations: Array<{ id: string }> };
+      assert.ok(!activeDraftList.conversations.some(row => row.id === draftOnly.conversationId), "restoring a pure draft does not expose it as generated history");
+
+      const rawDraftOnly = (await prepareUnifiedQuestion({
+        phase: "prepare", expectedLastTurnId: null, scope: "personal", focusDocumentId: personalDocument.id,
+        question: unknownQuestion, clientKey: `uq-presentation-raw-draft-${randomUUID()}`,
+      }, owner, db) as Prepared).confirmation;
+      const draftRevision = { ownerUserId: owner.id, conversationId: rawDraftOnly.conversationId,
+        revision: 1, title: null, pinned: false, archived: false, deleted: true };
+      await assert.rejects(() => db.unifiedQuestionPresentationRevision.create({ data: draftRevision }),
+        "the database guard still rejects direct display writes without service context");
+      await assert.rejects(() => db.$transaction(async tx => {
+        await tx.$executeRaw`SELECT set_config('app.unified_question_mutation_context', 'service-v1', true)`;
+        return tx.unifiedQuestionPresentationRevision.create({ data: { ...draftRevision, title: "删除时不得附带重命名" } });
+      }), "the database guard does not let a combined metadata write use the deletion-only exception");
+      const rawDraftTrash = await db.$transaction(async tx => {
+        await tx.$executeRaw`SELECT set_config('app.unified_question_mutation_context', 'service-v1', true)`;
+        return tx.unifiedQuestionPresentationRevision.create({ data: draftRevision });
+      });
+      assert.equal(rawDraftTrash.deleted, true, "the service-context guard permits only the metadata-identical trash transition for an empty draft");
+      const rawDraftRestore = await updateUnifiedQuestionPresentation(rawDraftOnly.conversationId,
+        { expectedRevision: 1, deleted: false }, owner, db);
+      assert.equal(rawDraftRestore.presentation.presentationRevision, 2, "service restoration of a raw-guarded pure draft works");
+      const nextRawRevision = { ownerUserId: owner.id, conversationId: unknownPrepared.conversationId,
+        revision: 4, title: null, pinned: false, deleted: false };
+      await assert.rejects(() => db.$transaction(async tx => {
+        await tx.$executeRaw`SELECT set_config('app.unified_question_mutation_context', 'service-v1', true)`;
+        return tx.unifiedQuestionPresentationRevision.create({ data: nextRawRevision });
+      }), "the database guard still requires the next sequential revision");
+      const mismatchedOwnerRevision = { ...nextRawRevision, ownerUserId: admin.id, revision: 1 };
+      await assert.rejects(() => db.$transaction(async tx => {
+        await tx.$executeRaw`SELECT set_config('app.unified_question_mutation_context', 'service-v1', true)`;
+        return tx.unifiedQuestionPresentationRevision.create({ data: mismatchedOwnerRevision });
+      }), "the database guard rejects a conversation that is not owned by the revision owner");
+      await assert.rejects(() => db.$executeRaw`UPDATE "UnifiedQuestionPresentationRevision" SET "pinned" = true
+        WHERE "ownerUserId" = ${owner.id}::uuid AND "conversationId" = ${unknownPrepared.conversationId}::uuid AND "revision" = 2`,
+      "the database guard keeps presentation revisions immutable");
+      await assert.rejects(() => db.$executeRaw`DELETE FROM "UnifiedQuestionPresentationRevision"
+        WHERE "ownerUserId" = ${owner.id}::uuid AND "conversationId" = ${unknownPrepared.conversationId}::uuid AND "revision" = 2`,
+      "the database guard prevents revision deletion");
+      const finalPresentation = await db.unifiedQuestionPresentationRevision.findFirstOrThrow({
+        where: { ownerUserId: owner.id, conversationId: unknownPrepared.conversationId }, orderBy: { revision: "desc" },
+      });
+      assert.equal(finalPresentation.revision, 2, "rejected raw writes leave the presentation revision unchanged");
+      assert.equal(dispatches, dispatchesBeforePresentation, "trash, restore and draft eligibility checks never dispatch model requests");
       const analyticsAfterUnknownDispatch = await readSystemOverviewAnalytics(db, analyticsWindowEnd);
       assert.equal(
         totalAnalyticsValue(analyticsAfterUnknownDispatch, "unknownCalls")
@@ -966,21 +1096,41 @@ test(
       assert.equal(redacted.conversation.usage.requestCount, 0, "hidden request counts are not returned");
       const redactedList = await listUnifiedQuestionConversations({}, owner, db) as { conversations: Array<{ id: string; usage: unknown }> };
       assert.deepEqual(redactedList.conversations.find(row => row.id === newConversation.conversationId)?.usage, redacted.conversation.usage);
-      for (const outcome of ["invalidCitation", "streamEof"] as const) {
+      for (const outcome of ["invalidCitation", "invalidModelOutput", "streamEof"] as const) {
         providerOutcome = outcome;
         const streamInput = { ...firstInput, clientKey: `uq-stream-${randomUUID()}` };
         const confirmation = (await prepareUnifiedQuestion(streamInput, owner, db) as Prepared).confirmation;
         const previews: string[] = [];
         await assert.rejects(executeUnifiedQuestion({ ...streamInput, phase: "execute", conversationId: confirmation.conversationId,
           confirmationId: confirmation.confirmationId }, owner, db, text => previews.push(text)),
-        (error: unknown) => unifiedCode(error) === (outcome === "invalidCitation" ? "UNIFIED_QUESTION_INVALID_CITATION" : "UNIFIED_QUESTION_PROVIDER_UNCERTAIN"));
+        (error: unknown) => unifiedCode(error) === (outcome === "invalidCitation" ? "UNIFIED_QUESTION_INVALID_CITATION"
+          : outcome === "invalidModelOutput" ? "UNIFIED_QUESTION_INVALID_MODEL_OUTPUT" : "UNIFIED_QUESTION_PROVIDER_UNCERTAIN"));
         assert.equal(previews[0], "统一问答");
         assert.equal(await db.unifiedQuestionTurn.count({ where: { conversationId: confirmation.conversationId } }), 0, "partial output is never a saved turn");
         const audit = await db.unifiedQuestionAudit.findFirstOrThrow({ where: { confirmationId: confirmation.confirmationId } });
-        assert.equal(audit.status, outcome === "invalidCitation" ? "failed" : "unknown");
-        assert.equal(audit.usageKnown, outcome === "invalidCitation");
+        assert.equal(audit.status, outcome === "streamEof" ? "unknown" : "failed");
+        assert.equal(audit.safeErrorCode, outcome === "invalidCitation" ? "UNIFIED_QUESTION_INVALID_CITATION"
+          : outcome === "invalidModelOutput" ? "UNIFIED_QUESTION_INVALID_MODEL_OUTPUT"
+            : outcome === "streamEof" ? "UNIFIED_QUESTION_OUTCOME_UNRESOLVED" : null);
+        assert.equal(audit.usageKnown, outcome !== "streamEof");
         const reservation = await db.platformTokenReservation.findFirstOrThrow({ where: { callKey: `unified-question:${confirmation.confirmationId}` } });
-        assert.equal(reservation.status, outcome === "invalidCitation" ? "settled" : "held");
+        assert.equal(reservation.status, outcome === "streamEof" ? "held" : "settled");
+        if (outcome === "invalidCitation") {
+          const failedAuditBeforeTrash = await db.unifiedQuestionAudit.findUniqueOrThrow({ where: { id: audit.id } });
+          const failedReservationBeforeTrash = reservation;
+          const failedTrash = await updateUnifiedQuestionPresentation(confirmation.conversationId,
+            { expectedRevision: 99, deleted: true }, owner, db);
+          assert.equal(failedTrash.presentation.deleted, true, "a terminal failed zero-turn request can be trashed despite a stale revision");
+          assert.equal(failedTrash.presentation.presentationRevision, 1);
+          const repeatedFailedTrash = await updateUnifiedQuestionPresentation(confirmation.conversationId,
+            { expectedRevision: 0, deleted: true }, owner, db);
+          assert.equal(repeatedFailedTrash.presentation.presentationRevision, 1);
+          const failedRestore = await updateUnifiedQuestionPresentation(confirmation.conversationId,
+            { expectedRevision: 1, deleted: false }, owner, db);
+          assert.equal(failedRestore.presentation.deleted, false);
+          assert.deepEqual(await db.unifiedQuestionAudit.findUniqueOrThrow({ where: { id: audit.id } }), failedAuditBeforeTrash);
+          assert.deepEqual(await db.platformTokenReservation.findFirstOrThrow({ where: { id: reservation.id } }), failedReservationBeforeTrash);
+        }
       }
       providerOutcome = "intermediateUsage";
       const unmeteredInput = { ...firstInput, clientKey: `uq-stream-usage-${randomUUID()}` };
@@ -1107,6 +1257,28 @@ test(
         callKey: `unified-question:${orphanProof.id}`, operation: "generateWithContext", modelId: orphanProof.modelId, rawEstimatedTokens: 100,
         routeSnapshot: { source: "platform_default", routeId: orphanProof.routeId, routeVersion: orphanProof.routeVersion, routeUpdatedAt: orphanProof.routeUpdatedAt,
           providerConfigurationVersion: orphanProof.providerConfigurationVersion, quotaMultiplierBps: orphanProof.quotaMultiplierBps, routeFenceFingerprint: orphanProof.routeFenceFingerprint } }, db);
+      const runningAuditBeforeTrash = await db.unifiedQuestionAudit.findUniqueOrThrow({
+        where: { ownerUserId_confirmationId: { ownerUserId: owner.id, confirmationId: orphanProof.id } },
+      });
+      const runningReservationBeforeTrash = await db.platformTokenReservation.findFirstOrThrow({
+        where: { userId: owner.id, unifiedQuestionConfirmationId: orphanProof.id },
+      });
+      const runningTrash = await updateUnifiedQuestionPresentation(orphan.conversationId,
+        { expectedRevision: 0, deleted: true }, owner, db);
+      assert.equal(runningTrash.presentation.deleted, true, "a running zero-turn request can be trashed without waiting for reconciliation");
+      assert.equal(runningTrash.presentation.presentationRevision, 1);
+      const repeatedRunningTrash = await updateUnifiedQuestionPresentation(orphan.conversationId,
+        { expectedRevision: 0, deleted: true }, owner, db);
+      assert.equal(repeatedRunningTrash.presentation.presentationRevision, 1);
+      const restoredRunning = await updateUnifiedQuestionPresentation(orphan.conversationId,
+        { expectedRevision: 1, deleted: false }, owner, db);
+      assert.equal(restoredRunning.presentation.deleted, false);
+      assert.deepEqual(await db.unifiedQuestionAudit.findUniqueOrThrow({
+        where: { ownerUserId_confirmationId: { ownerUserId: owner.id, confirmationId: orphanProof.id } },
+      }), runningAuditBeforeTrash, "trash and restore leave a running audit untouched");
+      assert.deepEqual(await db.platformTokenReservation.findFirstOrThrow({
+        where: { userId: owner.id, unifiedQuestionConfirmationId: orphanProof.id },
+      }), runningReservationBeforeTrash, "trash and restore leave the running hold untouched");
       assert.equal(await reconcileStaleUnifiedQuestionRequests(owner.id, db), 1);
       assert.equal(await reconcileStaleUnifiedQuestionRequests(owner.id, db), 0, "reconciliation is idempotent");
       assert.equal((await readRequest(orphan.confirmationId)).request.status, "unknown");

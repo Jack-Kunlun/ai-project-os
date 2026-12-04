@@ -149,7 +149,7 @@ for (const [surface, reducedMotion] of [["page", false], ["floating", false], ["
       await expect(preview).toContainText("这段未完成内容");
       activeResponse().end();
       await expect(preview).toHaveCount(0);
-      await expect(view.getByRole("alert")).toContainText("本次生成结果尚未确认");
+      await expect(page.locator("[data-inquiry-notification]").getByRole("alert")).toContainText("本次生成结果尚未确认");
       await expect(view.getByRole("textbox", { name: "输入问题", exact: true })).toHaveValue("请继续核对异常场景");
       await expect(view.getByRole("article", {name:"第 1 轮",exact:true})).toHaveCount(1);
       await expect(view.locator("[data-inquiry-recovery]")).toContainText("这段未完成内容");

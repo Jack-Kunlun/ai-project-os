@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { DATABASE_PRINCIPAL_TRIGGER_FUNCTION_MATRIX } from "../src/lib/database-principal-catalog";
 
@@ -30,7 +30,10 @@ test("OID10 PostgreSQL gate is isolated, pinned, and self-cleaning", () => {
   assert.match(runner, /DATABASE_PRINCIPAL_LEGACY_BOOTSTRAP_URL/u);
   assert.match(runner, /migrate-noop-before-retry/u);
   assert.match(runner, /migrate-noop-post-restart/u);
-  assert.match(runner, /const EXPECTED_MIGRATION_COUNT = 152;/u);
+  const migrationCount = readdirSync("prisma/migrations", { withFileTypes: true })
+    .filter((entry) => entry.isDirectory()).length;
+  const expectedMigrationCount = Number(runner.match(/const EXPECTED_MIGRATION_COUNT = (\d+);/u)?.[1]);
+  assert.equal(expectedMigrationCount, migrationCount, "OID10 gate must expect every checked-in migration");
   assert.match(runner, /\["rm", "--force", resources\.container\]/u);
   assert.match(runner, /\["volume", "rm", resources\.volume\]/u);
   assert.match(runner, /\["network", "rm", resources\.network\]/u);

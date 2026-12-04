@@ -1,0 +1,34 @@
+{
+  "task": "T-094",
+  "runId": 47254843559,
+  "candidate": "ea5fcecf95771dbf2187bb8048c415abc2469a86",
+  "unit": {
+    "total": 1806,
+    "passed": 1631,
+    "skipped": 175,
+    "failed": 0
+  },
+  "postgresBusinessGates": {
+    "passed": 91,
+    "total": 91
+  },
+  "phoneAuth": "passed",
+  "oid10": "failed: DATABASE_PRINCIPAL_OID10_MIGRATION_LEDGER_INVALID",
+  "cause": "Gate and two source contracts still expected 152 migrations after appending migration 153.",
+  "fix": "Expected count updated to 153; contract compares runner constant with checked-in migration directories. Ledger completeness/rollback and principal guards preserved.",
+  "localRecheck": {
+    "contractsPassed": 8,
+    "eslint": "passed",
+    "realIsolatedOid10": "passed",
+    "migrationLedger": 153,
+    "independentReview": "no blockers",
+    "logSha256": "aaf4ef56aaded97e11c3ea583fe6c0701b34847fd7f44582362397e14a765a57"
+  },
+  "fixedFilesSha256": {
+    "scripts/run-database-principal-oid10-gate.ts": "601584dcc4324cbd64340aadf89527a994b4133d4b6c6e6f0f2d30a6b778a7e5",
+    "test/database-principal-oid10-contract.test.ts": "597c7018b81b44fb656a1750b4c49f7de21899a98a21dc7805801d1c854576cc",
+    "test/database-principal-contract.test.ts": "7cc469273fb44e1f33e48b4c4f98fc485e91f6e9f0fb49fdceaa2f1abc4a2f3e"
+  },
+  "productionMutationPerformed": false,
+  "realModelCalls": 0
+}

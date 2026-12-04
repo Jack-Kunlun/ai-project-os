@@ -30,5 +30,14 @@
     "test/database-principal-contract.test.ts": "7cc469273fb44e1f33e48b4c4f98fc485e91f6e9f0fb49fdceaa2f1abc4a2f3e"
   },
   "productionMutationPerformed": false,
-  "realModelCalls": 0
+  "realModelCalls": 0,
+  "browser": {
+    "passed": 119,
+    "skipped": 7,
+    "failed": 1,
+    "failedTest": "e2e/user-appearance.spec.ts dashboard feedback",
+    "cause": "Old assertion searched inside #global-inquiry-panel; AskNotice now portals to document.body in the top layer.",
+    "fix": "Locate the global notice, retain visible status check, require single popover-open notice, and require no notice after closing Ask.",
+    "verification": "ESLint and test discovery locally; actual behavior must pass final exact-candidate full CI."
+  }
 }

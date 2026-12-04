@@ -799,9 +799,13 @@ test("dashboard feedback keeps direct actions, title counts, independent graph a
   await question.getByRole("button", { name: "新建会话", exact: true }).click();
   await expect(input).toHaveValue("");
   await expect(input).toBeFocused();
-  await expect(question.getByRole("status").filter({ hasText: "新会话已准备好" })).toBeVisible();
+  const notice = page.locator("[data-inquiry-notification]");
+  await expect(notice).toHaveCount(1);
+  await expect(notice.getByRole("status").filter({ hasText: "新会话已准备好" })).toBeVisible();
+  await expect.poll(() => notice.evaluate(node => node.matches(":popover-open"))).toBe(true);
   await page.keyboard.press("Alt+j");
   await expect(question).toBeHidden();
+  await expect(notice).toHaveCount(0);
 
   await common.getByRole("link", { name: /新建个人知识/u }).click();
   const editor = page.getByRole("dialog", { name: "新建知识", exact: true });

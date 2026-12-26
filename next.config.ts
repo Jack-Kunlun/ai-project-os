@@ -174,7 +174,7 @@ const nextConfig: NextConfig = {
           chunks: "all", minChunks: 2, enforce: true, reuseExistingChunk: true, priority: 40,
         },
         sharedPresentation: {
-          test: /[\\/]src[\\/](?:components[\\/](?:(?:list-pagination|scope-evidence-card|token-usage|parent-page-link|project-parent-link|admin-page-header|account-phone-panel|account-closure-panel|public-info-page)\.tsx|(?:auth-page|token-usage|public-info-page)\.module\.css)|app[\\/]projects[\\/]\[projectId\][\\/](?:(?:memory-quality[\\/]project-memory-quality-client|members[\\/]project-members-client)\.tsx|project-support\.module\.css)|app[\\/]support-pages\.module\.css)$/,
+          test: /[\\/]src[\\/](?:components[\\/](?:(?:auth-feedback|lazy-graphic-captcha-dialog|list-pagination|scope-evidence-card|token-usage|parent-page-link|project-parent-link|admin-page-header|account-phone-panel|account-closure-panel|public-info-page)\.tsx|(?:auth-page|token-usage|public-info-page)\.module\.css)|app[\\/]projects[\\/]\[projectId\][\\/](?:(?:memory-quality[\\/]project-memory-quality-client|members[\\/]project-members-client)\.tsx|project-support\.module\.css)|app[\\/]support-pages\.module\.css)$/,
           name(module: { resource?: string }) {
             return `ui-${(module.resource?.split(/[\\/]/).pop() ?? "common").replace(/\.(?:tsx|ts|module\.css)$/u, "")}`;
           },
@@ -184,6 +184,12 @@ const nextConfig: NextConfig = {
         uiDateFormat: {
           test: /[\\/]src[\\/]lib[\\/]ui-date-format\.ts$/,
           name: "ui-date-format",
+          chunks: "all", minChunks: 2, enforce: true, reuseExistingChunk: true, priority: 40,
+        },
+        // The email and SMS controls share most of their form and challenge UI.
+        verificationInputs: {
+          test: /[\\/]src[\\/](?:components[\\/](?:sms|email)-code-input\.tsx|lib[\\/]sms-send-response\.ts)$/,
+          name: "verification-inputs",
           chunks: "all", minChunks: 2, enforce: true, reuseExistingChunk: true, priority: 40,
         },
         graphicCaptcha: {

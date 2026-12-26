@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AppNotification } from "./app-notification";
+import { AppNotification } from "./lazy-app-notification";
 import { UiErrorText, UiFeedbackText } from "./ui-error-text";
 
 type Feedback = { kind: "field" | "error" | "status"; text: string };

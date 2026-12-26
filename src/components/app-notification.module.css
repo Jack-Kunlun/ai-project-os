@@ -5,5 +5,5 @@
 .noticeClose{position:absolute;right:8px;top:8px;display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:4px;background:transparent;color:var(--app-muted);font-size:20px;cursor:pointer}
 .noticeClose:hover{background:var(--app-accent-soft)}
 .noticeClose:focus-visible{outline:2px solid var(--app-link);outline-offset:2px}
-.icon{position:absolute;top:17px;left:16px;width:18px;height:18px;color:var(--app-link)}
+.icon{position:absolute;top:16px;left:16px;width:20px;height:20px;color:var(--app-link)}
 .notification[data-kind="error"] .icon{color:var(--app-danger-ink)}

@@ -107,6 +107,22 @@ test("repeated account forms, job outcomes and matching styles stay in dedicated
   }
 });
 
+test("account feedback and verification controls share code without pulling the captcha dialog into the initial chunk", () => {
+  const cacheGroups = groups();
+  for (const separator of ["/", "\\"]) {
+    const matches = (file: string) => Object.keys(cacheGroups)
+      .filter(key => cacheGroups[key].test?.test(`/app/src/${file}`.replaceAll("/", separator)));
+    for (const file of ["components/sms-code-input.tsx", "components/email-code-input.tsx", "lib/sms-send-response.ts"]) {
+      assert.deepEqual(matches(file), ["verificationInputs"]);
+    }
+    assert.deepEqual(matches("components/auth-feedback.tsx"), ["sharedPresentation"]);
+    assert.deepEqual(matches("components/lazy-graphic-captcha-dialog.tsx"), ["sharedPresentation"]);
+    assert.deepEqual(matches("components/graphic-captcha-dialog.tsx"), ["graphicCaptcha"]);
+    assert.deepEqual(matches("app/login/login-form.tsx"), []);
+    assert.deepEqual(matches("lib/sms-send-response.test.ts"), []);
+  }
+});
+
 test("Next lazy-loading remains under its upstream chunk configuration", () => {
   const cacheGroups = groups();
   assert.equal(cacheGroups.dynamicLoading, undefined);

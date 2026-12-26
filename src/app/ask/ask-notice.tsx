@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { AppNotification } from "@/components/app-notification";
+import { AppNotification } from "@/components/lazy-app-notification";
 import { useTranslate } from "@/components/appearance-provider";
 import type { InquiryFeedback } from "@/lib/inquiry-errors";
 import styles from "./ask-client.module.css";

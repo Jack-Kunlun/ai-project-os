@@ -1,0 +1,55 @@
+{
+  "task": "T-097",
+  "date": "2026-12-26",
+  "base": "368bb5f80879293805d723aeb54c2ba807478aaf",
+  "scope": "Local targeted checks on the working tree. Latest pass for each affected case. No CI or live provider claim.",
+  "unitDistinctPassed": 64,
+  "browserDistinctPassed": 16,
+  "browserLocalLatestBySpec": {
+    "00-first-run-appearance": 1,
+    "auth-flow-style": {
+      "channelsDisabled": 2,
+      "channelsEnabled": 4
+    },
+    "login-style": 2,
+    "inquiry-recovery": 2,
+    "inquiry-stream": 3,
+    "unified-question": 2
+  },
+  "provider": "fixture only",
+  "filesSha256": {
+    "public/locales/en.e4550d105e11df85.json": "e4550d105e11df85b3de876edbf417c04fab6edf58dd4ebc0db27871b3a48429",
+    "src/components/app-notification.module.css": "a34d53512d7211be890cb290fc5b4f6b8890cb6eaaa626d6434c838d8adbd830",
+    "src/components/app-notification.tsx": "b9a0e2782ee7a7e7d337a6a4851ef75ba89f8f484f1896969f5cac069ff4ed34",
+    "src/components/auth-feedback.tsx": "c48a77ba912232a20cf92b4e6fb8cee5a9d5983f9fc49eb1e7873b7b20c91445",
+    "e2e/00-first-run-appearance.spec.ts": "8032e95c4dafedd5fd05feab59a4a6d4a92d7a94bd6c2553840f6fbfa5ed1bb1",
+    "e2e/auth-flow-style.spec.ts": "4cb246b73f692ae5437998c289004d4c00d714593d1144ad02f10375cd72005f",
+    "e2e/inquiry-recovery.spec.ts": "ca2e4fff420e31b9015836a804ba197a50bec90bc2a892eabd401effe239bf15",
+    "e2e/login-style.spec.ts": "e08afe5aa8f5afe6f33d7adf877f21e4b8f7990cf0b489bb4c27933fbe140ab7",
+    "src/app/ask/ask-client.module.css": "cc0aa429c20e89235a5053c122bf73439207ff23974b1f4851dd87f558198b4f",
+    "src/app/ask/ask-client.tsx": "ac47230701c9f4977c399c58dfe50c3de45dfa12d22c5078b92369cfc3477989",
+    "src/app/ask/ask-notice.tsx": "d0fe48d1cab5bf63ae41c8b60229164091fda9b6a7878b85360db82ba21d361f",
+    "src/app/ask/conversation-rail.tsx": "81eb275816799745d27e84a8b0fcaab7fe438e50103b7b34fb0873624bba20fc",
+    "src/app/login/login-form.tsx": "0df965b8ab01407b912b8189c1f91ce9a723f11d1906d8705b29cabb3fcc9354",
+    "src/app/login/page.tsx": "85d60d75b10ae487d024667d302258590464885186d09938566da349aea1691d",
+    "src/app/profile/profile-client.tsx": "f4576bd7c7790bec3e0fc7746d75c43a768304254cf2894173c127e7e74fec46",
+    "src/app/recover/recovery-form.tsx": "c6b8370ff08b3d875b3017e2fb4c7ebec4b2ee4117cfd12ca090413499b65da3",
+    "src/app/register/register-form.tsx": "bb1c60ec1a953f759be4dff853009d3bd50fc3072bdbe4bbfeba77908de159fd",
+    "src/app/setup/setup-form.tsx": "3fe75561346b17ce8b94950ebfb9f1f14a42c0fd69a87515db5b22d8fcc4dabe",
+    "src/components/auth-page.module.css": "0e922663d8df22717314bcacc2cb9bf0ea23d8ffa08c9398a953748ebd769678",
+    "src/lib/inquiry-recovery-feedback.ts": "6e7e9107d13ac18366eb667b03a3384bf3f8aec3f1277c4420fbf3b3f3c3e11d",
+    "src/lib/inquiry-recovery.ts": "e5b3a822a310b8c8e770488ce0842f3c327275d942414ab935e62c9e18a17834",
+    "src/lib/ui-auth-messages.ts": "aa83278c48e2daa1fd06a6474871400291d07b832d84b1138ecd37b6069be866",
+    "src/lib/ui-resource-messages.ts": "59b5e4b30f13dce74967a2e07a850b8ea54a61e7b0fdb349bb8b3658819a3099",
+    "src/lib/ui-user-messages.ts": "9cbdadfc98751a666a550c75920bb195afa04db194b52a5a6c8c90f6d4313972",
+    "test/inquiry-recovery.test.ts": "a7626ded870c5ce643707650e84f4becf815a44402b30e39ef496b181f01c2b0",
+    "test/login-experience.test.ts": "90e143929f35e4fe0c1d81d8b2e0687e5d32a504e9ea90ddbd782bff1f1b47d1"
+  },
+  "screenshotsSha256": {
+    "login-zh-CN-light-1440.png": "017b1386dac69581d329a0d6785cfcb1beb833513146b36efc43ea6287b9b2a0",
+    "login-zh-CN-light-390.png": "7d2c124161dac0cbb855fa7f9016620dc64c62c024583187e767b306d9aebeca",
+    "login-en-dark-320.png": "757022592610030f6539e82dec2dbef31327b3bbfdadee32755d420e065b42e3",
+    "floating-provider-quota-check.png": "1ced6f8e4c28861ff76b39e22b400fc2868ee90751869734238668c212f7e897",
+    "page-provider-quota-check.png": "04ab55aa4c03626a65203f68cdd98b6251e76a16c5e623dcb6a12c8b9114c1ce"
+  }
+}

@@ -23,6 +23,7 @@ for (const surface of ["page", "floating"] as const) {
     finally { await anonymous.close(); }
     const model = { providerName: "Recovery fixture", modelId: "isolated-recovery-model", quotaMultiplierBps: 10_000, maxOutputTokens: 2048 };
     const requests = new Map<string, InquiryRecovery>(), replies = new Map<string, ServerResponse>(), conversations = new Map<string, Conversation>();
+    let providerOutOfCredit = false;
     let currentId = "", executeCount = 0, stopCount = 0, quota = false, expectNewConversation = false, rejectDelete = false;
     let statusGate: { id: string; wait: Promise<void> } | undefined, releaseStatus: (() => void) | undefined, statusReadStarted = false;
     let conversationGate: { id: string; wait: Promise<void> } | undefined, releaseConversation: (() => void) | undefined, conversationReadStarted = false;
@@ -84,6 +85,11 @@ for (const surface of ["page", "floating"] as const) {
           return route.fulfill({ json: { confirmation: { confirmationId: id, conversationId, ...model, billing: { mode: "platform", ...model }, sources: [], contextName: request.contextName, expectedLastTurnId: body.expectedLastTurnId, resumeAnswer: previous?.answer } } });
         }
         executeCount++;
+        if (providerOutOfCredit) {
+          const code = "AI_PROVIDER_QUOTA_EXHAUSTED";
+          Object.assign(requests.get(body.challengeId)!, { status: "failed", errorCode: code });
+          return route.fulfill({ status: 402, json: { error: { code, message: "untrusted upstream text" } } });
+        }
         if (quota) {
           Object.assign(requests.get(body.challengeId)!, { status: "failed", errorCode: "AI_PLATFORM_TOKEN_EXHAUSTED" });
           return route.fulfill({ status: 429, json: { error: { code: "AI_PLATFORM_TOKEN_EXHAUSTED", message: "untrusted upstream text" } } });
@@ -121,14 +127,33 @@ for (const surface of ["page", "floating"] as const) {
       await expect(view.locator("[data-inquiry-preview]")).toHaveCount(0);
       await expect(view.getByRole("article", { name: "第 1 轮", exact: true })).toContainText(`${partial}接着完成后续内容。`);
       const before = await view.locator('[aria-label="会话内容"]').boundingBox();
+      providerOutOfCredit = true;
+      await input.fill("供应商余额不足");
+      await view.getByRole("button", { name: "发送", exact: true }).click();
+      const providerNotice = page.locator("[data-inquiry-notification]");
+      await expect(providerNotice.getByRole("alert")).toContainText("模型供应商的余额或配额不足");
+      await expect(providerNotice.getByRole("link", { name: "查看额度与账单" })).toHaveCount(0);
+      await expect(input).toBeEnabled();
+      await expect(view.locator("[data-inquiry-recovery]")).toContainText("当时模型供应商的余额或配额不足。");
+      const beforeProviderCheck = executeCount;
+      await providerNotice.getByRole("button", { name: "查询最新状态" }).click();
+      await expect(providerNotice.getByRole("status")).toContainText("原请求因模型供应商余额或配额不足而失败");
+      await expect(providerNotice).toContainText("没有重新提问");
+      await expect(providerNotice.getByRole("link")).toHaveCount(0);
+      expect(executeCount).toBe(beforeProviderCheck);
+      await page.screenshot({ path: info.outputPath(`${surface}-provider-quota-check.png`), fullPage: true });
+      await providerNotice.getByRole("button", { name: "关闭提示" }).click();
+      providerOutOfCredit = false;
       quota = true; await input.fill("测试额度不足"); await view.getByRole("button", { name: "发送", exact: true }).click();
       await expect(page.locator("[data-inquiry-notification]").getByRole("alert")).toContainText("平台额度不足");
       await expect(page.locator("[data-inquiry-notification]").getByRole("link", { name: "查看额度与账单", exact: true })).toHaveAttribute("href", "/credits");
       await expect(input).toBeEnabled();
       const notification = page.locator("[data-inquiry-notification]");
       const noticeBox = (await notification.boundingBox())!;
-      expect(noticeBox.y).toBeGreaterThanOrEqual(15);
-      expect(noticeBox.y).toBeLessThanOrEqual(17);
+      const headerBottom = await page.locator("header").filter({ has: page.locator(".appearance-controls-trigger") })
+        .evaluate(header => header.getBoundingClientRect().bottom);
+      expect(noticeBox.y).toBeCloseTo(Math.max(16, headerBottom + 8), 0);
+      if (surface === "page") await page.locator(".header-avatar").click({ trial: true });
       expect(page.viewportSize()!.width - noticeBox.x - noticeBox.width).toBeGreaterThanOrEqual(15);
       expect(page.viewportSize()!.width - noticeBox.x - noticeBox.width).toBeLessThanOrEqual(17);
       expect(await notification.evaluate(element => element.matches(":popover-open"))).toBe(true);
@@ -165,10 +190,13 @@ for (const surface of ["page", "floating"] as const) {
       await row.click();
       const saved = view.locator("[data-inquiry-recovery]");
       await expect(saved).toContainText("服务器没有可恢复的回答");
+      await expect(page.locator("[data-inquiry-notification]")).toHaveCount(0);
+      await input.fill("核对状态前另写的草稿");
       const beforeChecks = executeCount;
       await saved.getByRole("button", { name: "查询最新状态", exact: true }).click();
       await expect(page.locator("[data-inquiry-notification]")).toContainText("查询完成：仍未取得完整结果");
       await expect(page.locator("[data-inquiry-notification]")).toContainText("查询时间");
+      await expect(input).toHaveValue("核对状态前另写的草稿");
       expect(executeCount).toBe(beforeChecks);
       await page.screenshot({ path: info.outputPath(`${surface}-unknown-query-result.png`), fullPage: true });
       const menu = rail.getByRole("button", { name: `会话操作 · ${terminalTitle}`, exact: true });
@@ -190,6 +218,12 @@ for (const surface of ["page", "floating"] as const) {
       await expect(row).toHaveCount(0);
       await rail.getByRole("combobox", { name: "会话列表", exact: true }).selectOption("active");
       await expect(row).toBeVisible();
+      expect(executeCount).toBe(beforeChecks);
+
+      Object.assign(requests.get(terminalId)!, { status: "failed", errorCode: "AI_PLATFORM_TOKEN_EXPIRED" });
+      await row.click();
+      await expect(saved).toContainText("当时平台额度已过期。");
+      await expect(page.locator("[data-inquiry-notification]")).toHaveCount(0);
       expect(executeCount).toBe(beforeChecks);
 
       const loadingId = randomUUID(), loadingTurnId = randomUUID(), loadingTitle = "加载中的会话也可以删除";

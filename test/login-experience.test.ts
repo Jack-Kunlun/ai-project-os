@@ -160,3 +160,19 @@ test("registration native username pattern is valid with Unicode sets and retain
     assert.equal(serverPattern.test(value), false, value);
   }
 });
+
+test("account forms and inquiry do not reintroduce boxed inline error banners", async () => {
+  const surfaces = [
+    "src/app/login/login-form.tsx",
+    "src/app/register/register-form.tsx",
+    "src/app/recover/recovery-form.tsx",
+    "src/app/setup/setup-form.tsx",
+    "src/app/ask/ask-client.tsx",
+    "src/app/ask/conversation-rail.tsx",
+    "src/components/auth-feedback.tsx",
+  ];
+  for (const file of surfaces) {
+    const source = await readFile(file, "utf8");
+    assert.doesNotMatch(source, /app-feedback-error|styles\.noticeError|bg-app-danger-soft/u, file);
+  }
+});

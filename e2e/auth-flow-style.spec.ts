@@ -59,7 +59,15 @@ test("login methods share their height and keep SMS hints separated from actions
       const text = (source: string) => language === "en" ? englishUiMessages[source] ?? source : source;
       for (const width of [1440, 390, 320]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-        await page.goto("/login?returnTo=%2Fpersonal%2Fknowledge");
+        const checkSwitch = language === "zh-CN" && width === 1440;
+        await page.goto(checkSwitch ? "/login?github=GITHUB_OAUTH_FLOW_EXPIRED" : "/login?returnTo=%2Fpersonal%2Fknowledge");
+        if (checkSwitch) {
+          await expect(page.locator("[data-app-notification]").getByRole("alert")).toContainText("GitHub 登录已过期");
+          await page.getByRole("tab", { name: "手机号验证码" }).click();
+          await expect(page.locator("[data-app-notification]")).toHaveCount(0);
+          await page.getByRole("tab", { name: "用户名密码" }).click();
+          await expect(page.locator("[data-app-notification]")).toHaveCount(0);
+        }
         if (language === "en") {
           await page.locator(".appearance-controls-trigger").click();
           const appearance = page.locator(".appearance-controls-popover");

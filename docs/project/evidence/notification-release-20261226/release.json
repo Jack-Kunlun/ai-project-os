@@ -1,0 +1,134 @@
+{
+  "version": "v1.2.34",
+  "sourceRevision": "87fdc89bcaf9ccd2b93be5c437dda55072acfb38",
+  "candidateRevision": "cd3d4965006d2c927da18f8abbf667f2caa1e4b1",
+  "ci": {
+    "url": "https://github.com/Jack-Kunlun/ai-project-os/actions/runs/51896312944",
+    "conclusion": "success",
+    "risk": "high",
+    "planFingerprint": "de3bd642584b3f04c6b29303e8ea04067ef28c8108937b424080e3e58ba17b10",
+    "checks": {
+      "unit": {
+        "schemaVersion": 1,
+        "kind": "unit",
+        "base": "87fdc89bcaf9ccd2b93be5c437dda55072acfb38",
+        "target": "cd3d4965006d2c927da18f8abbf667f2caa1e4b1",
+        "releaseEligible": true,
+        "planFingerprint": "de3bd642584b3f04c6b29303e8ea04067ef28c8108937b424080e3e58ba17b10",
+        "mode": "full",
+        "status": "passed",
+        "fingerprint": "c661b2e55322d87f53551435292cc13fe8e4ac15ee875e9fd9c59a734cffcd6b",
+        "tests": 1810,
+        "pass": 1635,
+        "fail": 0,
+        "skipped": 175
+      },
+      "browser": {
+        "schemaVersion": 1,
+        "kind": "browser",
+        "base": "87fdc89bcaf9ccd2b93be5c437dda55072acfb38",
+        "target": "cd3d4965006d2c927da18f8abbf667f2caa1e4b1",
+        "releaseEligible": true,
+        "planFingerprint": "de3bd642584b3f04c6b29303e8ea04067ef28c8108937b424080e3e58ba17b10",
+        "mode": "full",
+        "status": "passed",
+        "testCount": 128,
+        "executedCount": 121,
+        "skippedCount": 7,
+        "fingerprint": "6cebc925202b878f834ca1e2d19e32b2bdecd9fabea5a8eb8c3bf9d798a1112b"
+      },
+      "database": {
+        "postgresGatesPassed": 91,
+        "phoneAuthentication": "passed",
+        "oid10MigrationLedger": 153
+      },
+      "performanceGzipKiB": {
+        "static": 878.6,
+        "login": 154.3,
+        "register": 154.6,
+        "ask": 179.3
+      },
+      "isolatedCandidate": {
+        "migrations": 153,
+        "health": "ok",
+        "restartPersistence": "ok",
+        "businessDataPersistence": "ok",
+        "workerRestart": "ok",
+        "cleanup": "verified"
+      }
+    },
+    "images": {
+      "app": {
+        "ref": "ghcr.io/jack-kunlun/ai-project-os-app@sha256:99444f2f39b0225aa01c46ffd1649994a0506376f54a433937a31f858fc58fb3",
+        "id": "sha256:a59322c20669b4eca7ddcffb528c028e1bd15f7240cfaffd806b82de9cbe1da2"
+      },
+      "worker": {
+        "ref": "ghcr.io/jack-kunlun/ai-project-os-worker@sha256:08db755e6f010ca5f5541e1722dae8273c0183fdea25d1a0fc0ad280ea85f66c",
+        "id": "sha256:178362fb823c1fc727cd8eb4aa3f438f85b51fc6ad5a61e6f657cce7340bd9eb"
+      },
+      "migrate": {
+        "ref": "ghcr.io/jack-kunlun/ai-project-os-migrate@sha256:9f2399679e756155b4021136b69fb861f65bfc30c1bfad8074a6ed619d4f344f",
+        "id": "sha256:d31c14936fa5e53253e34087edb07fcc6c6652b3d39950762bc64bdbc6d5ec9e"
+      }
+    }
+  },
+  "annotatedTag": "4217c9fefbfbeace7d64ed62b10ef206de6a898b",
+  "release": {
+    "url": "https://github.com/Jack-Kunlun/ai-project-os/actions/runs/51900451923",
+    "conclusion": "success",
+    "successfulAttempt": 1,
+    "receipt": "STABLE_DEPLOY_OK tag=v1.2.34 revision=cd3d4965006d2c927da18f8abbf667f2caa1e4b1 migration_count=153 backup=not-required restore=not-required",
+    "receiptLogSha256": "75373766ea7ae27aff78b6d9e0b796271a25ee634dd2acbea5c4f4dfaf6249bd",
+    "publishedAt": "2026-12-26T05:10:25Z",
+    "github": "https://github.com/Jack-Kunlun/ai-project-os/releases/tag/v1.2.34",
+    "productionDigestsMatchCi": true,
+    "migrations": {
+      "before": 153,
+      "after": 153,
+      "changed": false
+    },
+    "backup": "not-required",
+    "restore": "not-required",
+    "cache": {
+      "targetMet": true,
+      "protectionVerified": true,
+      "cleanupAttempted": false
+    },
+    "imageRetention": {
+      "status": "OK",
+      "protectionVerified": true
+    }
+  },
+  "publicCheck": {
+    "at": "2026-12-26T05:09:08.250Z",
+    "version": "1.2.34",
+    "status": "ok",
+    "database": "up",
+    "worker": "up",
+    "consecutiveFailures": 0,
+    "anonymousAskFinalPath": "/login",
+    "loginWidths": [
+      1440,
+      390
+    ],
+    "notificationClearedAfterEdit": true,
+    "staleNoticeAfterReload": false,
+    "keyboardDismissed": true,
+    "syntheticLoginRejectedInBrowser": 1,
+    "otherWritesBlocked": 0,
+    "writesSent": 0
+  },
+  "noKeyProbe": {
+    "phase": "tls",
+    "proxyStatus": 200,
+    "httpStatus": null,
+    "errorClass": "tls_eof",
+    "elapsedMs": 5007
+  },
+  "liveModelCall": false,
+  "notes": [
+    "Public login tested with a synthetic provider return flag and a browser-local 401. No real credentials or upstream sign-in were used.",
+    "A public health check had a TLS connection error during rollout. Repeated checks after cutover found the expected version and healthy database and worker.",
+    "OpenAI no-key probe ended before upstream HTTP. No vendor balance or real question was verified."
+  ]
+}

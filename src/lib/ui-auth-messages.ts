@@ -74,7 +74,7 @@ export const uiAuthMessages: Record<string, string> = {
   "账号已注销。你可以使用该手机号重新注册，新账号不会关联旧工作区。": "This account has been closed. You can register again with this phone number; the new account will not be linked to the former workspace.",
   "手机号已更新，所有设备已退出登录，请重新登录。": "Your phone number has been updated. You have been signed out on all devices; please sign in again.",
   "密码已更新，请使用新密码重新登录。": "Your password has been updated. Sign in again with your new password.",
-  "GitHub 授权被取消，账户没有发生变化。": "GitHub authorization was canceled. No account changes were made.",
+  "GitHub 登录未完成。你可以重试或使用其他登录方式。": "GitHub sign-in did not finish. Try again or use another sign-in method.",
   "GitHub 登录已过期，请重新开始。": "The GitHub sign-in expired. Start again.",
   "系统中已有使用该邮箱的账号。为避免错误合并，请先使用原账号登录，再到个人中心绑定 GitHub。": "An account already uses this email. To avoid linking the wrong accounts, sign in to the existing account first, then connect GitHub from your profile.",
   "该账户的工作区成员关系尚未完成管理员核查，请联系工作区管理员。": "An administrator still needs to review this account's workspace membership. Contact your workspace administrator.",

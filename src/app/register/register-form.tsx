@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { UiErrorText } from "@/components/ui-error-text";
+import { useAuthFeedback } from "@/components/auth-feedback";
 import { useTranslate } from "@/components/appearance-provider";
 import { SmsCodeInput } from "@/components/sms-code-input";
 import { normalizeMainlandPhoneInput } from "@/lib/normalize-mainland-phone-input";
@@ -42,7 +42,7 @@ export function RegisterForm({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { clearFeedback, fieldError, beginSubmission, notification, validation } = useAuthFeedback();
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmationVisible, setConfirmationVisible] = useState(false);
   const emailAvailable = emailAuthStatus !== "disabled";
@@ -52,31 +52,31 @@ export function RegisterForm({
   const verificationRequired = method !== "legacy";
 
   function continueToCredentials() {
-    setError(null);
+    clearFeedback();
     if (emailVerificationRequired) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email.trim()) || email.length > 320) {
-        setError("请输入有效的邮箱地址。");
+        fieldError("请输入有效的邮箱地址。");
         return;
       }
       if (emailAuthStatus !== "available") {
-        setError("邮箱验证暂不可用，请稍后重试或联系管理员。");
+        fieldError("邮箱验证暂不可用，请稍后重试或联系管理员。");
         return;
       }
       if (!emailChallengeId || emailCode.length !== 6) {
-        setError("请先获取并填写邮箱验证码。");
+        fieldError("请先获取并填写邮箱验证码。");
         return;
       }
     } else if (phoneVerificationRequired) {
       if (!/^1[3-9][0-9]{9}$/u.test(phone)) {
-        setError("请输入有效的中国大陆手机号。");
+        fieldError("请输入有效的中国大陆手机号。");
         return;
       }
       if (phoneAuthStatus !== "available") {
-        setError("手机号验证暂不可用，请稍后重试或联系管理员。");
+        fieldError("手机号验证暂不可用，请稍后重试或联系管理员。");
         return;
       }
       if (!smsChallengeId || smsCode.length !== 6) {
-        setError("请先获取并填写短信验证码。");
+        fieldError("请先获取并填写短信验证码。");
         return;
       }
     }
@@ -87,7 +87,7 @@ export function RegisterForm({
     if (nextMethod === method) return;
     setMethod(nextMethod);
     setStep(1);
-    setError(null);
+    clearFeedback();
     setEmailCode("");
     setEmailChallengeId(null);
     setSmsCode("");
@@ -96,31 +96,32 @@ export function RegisterForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
+    clearFeedback();
     if (verificationRequired && step === 1) {
       continueToCredentials();
       return;
     }
     if (password !== confirmPassword) {
-      setError("两次输入的密码不一致。");
+      fieldError("两次输入的密码不一致。");
       return;
     }
     if (emailVerificationRequired && emailAuthStatus !== "available") {
-      setError("邮箱验证暂不可用，请稍后重试或联系管理员。");
+      fieldError("邮箱验证暂不可用，请稍后重试或联系管理员。");
       return;
     }
     if (phoneVerificationRequired && phoneAuthStatus !== "available") {
-      setError("手机号验证暂不可用，请稍后重试或联系管理员。");
+      fieldError("手机号验证暂不可用，请稍后重试或联系管理员。");
       return;
     }
     if (emailVerificationRequired && (!emailChallengeId || emailCode.length !== 6)) {
-      setError("请先获取并填写邮箱验证码。");
+      fieldError("请先获取并填写邮箱验证码。");
       return;
     }
     if (phoneVerificationRequired && (!smsChallengeId || smsCode.length !== 6)) {
-      setError("请先获取并填写短信验证码。");
+      fieldError("请先获取并填写短信验证码。");
       return;
     }
+    const report = beginSubmission();
     setPending(true);
     try {
       const phoneE164 = phoneVerificationRequired ? `+86${phone}` : undefined;
@@ -142,7 +143,7 @@ export function RegisterForm({
       router.replace(returnTo);
       router.refresh();
     } catch (registrationError) {
-      setError(registrationError instanceof Error ? registrationError.message : "注册失败，请稍后重试。");
+      report(registrationError instanceof Error ? registrationError.message : "注册失败，请稍后重试。");
     } finally {
       setPending(false);
     }
@@ -159,7 +160,8 @@ export function RegisterForm({
         <p>{t(verificationRequired ? step === 1 ? "用常用邮箱或手机号开始。" : "设置用户名和密码。" : "设置登录账号和密码。")}</p>
       </div>
       {localRegistrationEnabled ? (
-        <form onSubmit={submit} className={styles.registerForm}>
+        <form onSubmit={submit} onChange={clearFeedback} className={styles.registerForm}>
+          {notification}
           {verificationRequired ? (
             <div className={styles.flowSteps} aria-label={t("第 {step} 步，共 2 步").replace("{step}", String(step))}>
               <span className={`${styles.flowStep}  ${step === 1 ? styles.flowStepActive : styles.flowStepDone}`} aria-current={step === 1 ? "step" : undefined}>
@@ -243,7 +245,7 @@ export function RegisterForm({
                 </fieldset>
               ) : null}
 
-              {error && step === 1 ? <p role="alert" className={["app-feedback-error", (`${styles.notice}  ${styles.noticeError}`)].filter(Boolean).join(' ')}><UiErrorText text={error} /></p> : null}
+              {step === 1 ? validation : null}
               <button type="button" onClick={continueToCredentials} className={styles.submitButton}>{t("继续设置账号")}</button>
               <p className={styles.fieldHint}>{t("验证码将在创建账号时一并核验。")}</p>
             </fieldset>
@@ -254,7 +256,7 @@ export function RegisterForm({
               {verificationRequired ? (
                 <div className={styles.identitySummary}>
                   <div><span>{t(contactLabel)}</span><strong>{contactValue}</strong></div>
-                  <button type="button" disabled={pending} onClick={() => { setStep(1); setError(null); }}>{t("修改")}</button>
+                  <button type="button" disabled={pending} onClick={() => { setStep(1); clearFeedback(); }}>{t("修改")}</button>
                 </div>
               ) : null}
               <fieldset disabled={pending || (verificationRequired && step !== 2)} className={styles.registerFieldset}>
@@ -290,6 +292,7 @@ export function RegisterForm({
                       <input id="register-confirm-password" type={confirmationVisible ? "text" : "password"} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" minLength={8} maxLength={128} required className={["app-field", (styles.passwordInput)].filter(Boolean).join(' ')} />
                       <button type="button" className={styles.passwordToggle} aria-label={t(confirmationVisible ? "隐藏密码" : "显示密码")} aria-pressed={confirmationVisible} onClick={() => setConfirmationVisible((current) => !current)}><ShellIcon name={confirmationVisible ? "eye-off" : "eye"} className="app-icon--control" /></button>
                     </div>
+                    {validation}
                   </div>
                 </div>
 
@@ -301,7 +304,6 @@ export function RegisterForm({
                 {method === "legacy" ? <p className={`${styles.notice}  ${styles.noticeWarning}`}>
                   {t("请妥善保管用户名和密码；当前没有可用的邮箱或手机号验证通道。")}
                 </p> : null}
-                {error && (step === 2 || method === "legacy") ? <p role="alert" className={["app-feedback-error", (`${styles.notice}  ${styles.noticeError}`)].filter(Boolean).join(' ')}><UiErrorText text={error} /></p> : null}
                 <button type="submit" disabled={pending || (emailVerificationRequired && emailAuthStatus !== "available") || (phoneVerificationRequired && phoneAuthStatus !== "available")} className={styles.submitButton}>{pending ? t("正在创建账号…") : t("创建账号")}</button>
               </fieldset>
             </>

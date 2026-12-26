@@ -38,7 +38,6 @@ export const uiResourceMessages: Record<string, string> = {
   "新密码 8–128 位，并同时包含字母和数字。": "Use 8–128 characters and include both letters and numbers.",
   "暂无记录": "No record",
   "GitHub 身份已绑定，现在可以在登录页使用 GitHub 登录。": "GitHub is connected. You can now sign in with GitHub from the sign-in page.",
-  "GitHub 授权被取消，账户没有发生变化。": "GitHub authorization was canceled. No account changes were made.",
   "GitHub 绑定已过期，请重新开始。": "The GitHub connection expired. Start again.",
   "该 GitHub 身份已绑定其他账户，或当前账户已绑定其他 GitHub 身份。": "This GitHub identity is connected to another account, or this account already has a different GitHub identity.",
   "GitHub 账户必须提供一个已验证的主邮箱。": "The GitHub account must have a verified primary email address.",

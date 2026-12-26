@@ -1,4 +1,5 @@
 "use client";
+import { useAuthFeedback } from "@/components/auth-feedback";
 import { UiErrorText, UiFeedbackText } from "@/components/ui-error-text";
 
 
@@ -61,7 +62,6 @@ function maskPhone(phone: string): string {
 
 const githubStatusMessages: Record<string, { tone: "success" | "error"; text: string }> = {
   linked: { tone: "success", text: "GitHub 身份已绑定，现在可以在登录页使用 GitHub 登录。" },
-  GITHUB_OAUTH_PROVIDER_REJECTED: { tone: "error", text: "GitHub 授权被取消，账户没有发生变化。" },
   GITHUB_OAUTH_FLOW_EXPIRED: { tone: "error", text: "GitHub 绑定已过期，请重新开始。" },
   GITHUB_OAUTH_IDENTITY_CONFLICT: { tone: "error", text: "该 GitHub 身份已绑定其他账户，或当前账户已绑定其他 GitHub 身份。" },
   GITHUB_OAUTH_EMAIL_REQUIRED: { tone: "error", text: "GitHub 账户必须提供一个已验证的主邮箱。" },
@@ -118,6 +118,16 @@ export function ProfileClient({
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  const callback = githubStatus
+    ? Object.hasOwn(githubStatusMessages, githubStatus) ? githubStatusMessages[githubStatus] : githubStatusMessages.failed
+    : oidcStatus
+      ? Object.hasOwn(oidcStatusMessages, oidcStatus) ? oidcStatusMessages[oidcStatus] : oidcStatusMessages.failed
+      : undefined;
+  const { notification } = useAuthFeedback(callback && {
+    kind: callback.tone === "success" ? "status" : "error",
+    text: callback.text,
+  });
+
   return (
     <main className={styles.page}>
       <AppHeader username={headerUsername} active="profile" isSystemAdmin={isSystemAdmin} />
@@ -131,8 +141,8 @@ export function ProfileClient({
         </section>
 
         {error ? <div role="alert" className="mt-5 flex items-center justify-between gap-4 rounded-field border border-app-danger-border bg-app-danger-soft px-4 py-3 text-sm text-app-danger-ink app-feedback-error"><span><UiErrorText text={error} /></span><button type="button" onClick={() => void load()} className="app-feedback-action"><UiText text="重试" /></button></div> : null}
-        {githubStatus ? <Message {...(githubStatusMessages[githubStatus] ?? githubStatusMessages.failed)} /> : null}
-        {oidcStatus ? <Message {...(oidcStatusMessages[oidcStatus] ?? oidcStatusMessages.failed)} /> : null}
+        {notification}
+
 
         <section className={profileStyles.profileCover}>
           <div className={profileStyles.profileCoverBanner} />

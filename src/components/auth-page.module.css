@@ -2,9 +2,6 @@
   --auth-warning-bg: var(--app-warning-soft);
   --auth-warning-border: var(--app-warning-border);
   --auth-warning-text: var(--app-warning-ink);
-  --auth-danger-bg: var(--app-danger-soft);
-  --auth-danger-border: var(--app-danger-border);
-  --auth-danger-text: var(--app-danger-ink);
   --auth-success-bg: var(--app-success-soft);
   --auth-success-border: var(--app-success-border);
   --auth-success-text: var(--app-success-ink);
@@ -1014,12 +1011,6 @@
   border-color: var(--auth-warning-border);
   background: var(--auth-warning-bg);
   color: var(--auth-warning-text);
-}
-
-.noticeError {
-  border-color: var(--auth-danger-border);
-  background: var(--auth-danger-bg);
-  color: var(--auth-danger-text);
 }
 
 .noticeSuccess {

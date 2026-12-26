@@ -12,7 +12,7 @@ import { AuthPage } from "@/components/auth-page";
 export const dynamic = "force-dynamic";
 
 const githubFailureMessages: Record<string, string> = {
-  GITHUB_OAUTH_PROVIDER_REJECTED: "GitHub 授权被取消，账户没有发生变化。",
+  GITHUB_OAUTH_PROVIDER_REJECTED: "GitHub 登录未完成。你可以重试或使用其他登录方式。",
   GITHUB_OAUTH_FLOW_EXPIRED: "GitHub 登录已过期，请重新开始。",
   GITHUB_OAUTH_ACCOUNT_LINK_REQUIRED: "系统中已有使用该邮箱的账号。为避免错误合并，请先使用原账号登录，再到个人中心绑定 GitHub。",
   GITHUB_OAUTH_MEMBERSHIP_REVIEW_REQUIRED: "该账户的工作区成员关系尚未完成管理员核查，请联系工作区管理员。",
@@ -42,11 +42,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     : params.password === "updated"
     ? "密码已更新，请使用新密码重新登录。"
     : params.github
-      ? githubFailureMessages[params.github] ?? "GitHub 登录未完成，请重试或联系工作区管理员。"
+      ? Object.hasOwn(githubFailureMessages, params.github) ? githubFailureMessages[params.github] : "GitHub 登录未完成，请重试或联系工作区管理员。"
       : params.oidc
         ? "企业身份登录未完成，请重试或联系工作区管理员。"
         : undefined;
-  const noticeTone = (params.password === "updated" || params.phone === "updated" || params.account === "closed") ? "success" as const : notice ? "error" as const : undefined;
+  const noticeTone = (params.password === "updated" || params.phone === "updated" || params.account === "closed" ||
+    params.github === "GITHUB_OAUTH_PROVIDER_REJECTED") ? "status" : "error";
   const returnTo = canonicalInternalReturnPath(params.returnTo);
   const githubAvailability = await getGitHubOAuthAvailability();
   return (

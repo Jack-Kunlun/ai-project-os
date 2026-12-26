@@ -1,5 +1,5 @@
 import type { InquiryRecovery } from "./inquiry-session";
-import type { InquiryFeedback } from "./inquiry-errors";
+import { inquiryCodeFeedback, type InquiryFeedback } from "./inquiry-errors";
 
 export function inquiryRequestLabel(status?: string | null): string {
   switch (status) {
@@ -11,6 +11,14 @@ export function inquiryRequestLabel(status?: string | null): string {
     case "succeeded": return "已完成";
     default: return "结果待确认";
   }
+}
+
+export function inquiryTurnReason(request: InquiryRecovery): string | undefined {
+  if (request.status !== "failed" || !request.errorCode) return undefined;
+  if (request.errorCode === "AI_PLATFORM_TOKEN_EXPIRED") return "当时平台额度已过期。";
+  if (request.errorCode === "AI_PLATFORM_TOKEN_EXHAUSTED") return "当时平台额度不足。";
+  if (request.errorCode === "AI_PROVIDER_QUOTA_EXHAUSTED") return "当时模型供应商的余额或配额不足。";
+  return inquiryCodeFeedback(request.errorCode)?.summary;
 }
 
 /** Describe the persisted result, never promise that querying will recreate an answer. */
@@ -25,6 +33,11 @@ export function inquiryRecoveryFeedback(request: InquiryRecovery): InquiryFeedba
   if (request.status === "unknown") return {
     summary: "查询完成：仍未取得完整结果。",
     nextStep: request.answer ? "已保留部分回答，当前无法继续。原请求及预留额度需管理员核对，查询不会重新生成。" : "服务器没有可恢复的回答。原请求及预留额度需管理员核对，查询不会重新生成。",
+  };
+  if (request.status === "failed" && request.errorCode === "AI_PROVIDER_QUOTA_EXHAUSTED") return {
+    summary: "查询完成，原请求因模型供应商余额或配额不足而失败。",
+    nextStep: "没有重新提问。请联系管理员核对供应商额度或切换可用模型。",
+    code: request.errorCode,
   };
   return {
     summary: request.status === "stopped" ? "查询完成：原请求已停止。" : "查询完成：本次生成已结束，未保存完整回答。",

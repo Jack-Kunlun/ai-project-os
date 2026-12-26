@@ -7,7 +7,11 @@ export type InquiryRecoveryResult = { request: InquiryRecovery; conversation?: C
 const active = (status: InquiryRecovery["status"]) => status === "running" || status === "stopping";
 
 /** A shared read-only poller survives either Ask surface unmounting. Never redispatches a model call. */
-export async function recoverInquiryRequest(id: string, expectedConversationId?: string, explicit = false): Promise<void> {
+export async function recoverInquiryRequest(
+  id: string, expectedConversationId?: string, mode: "restore" | "live" | "check" = "restore",
+): Promise<void> {
+  const explicit = mode === "check";
+  let observedActive = false;
   const job = beginInquiryRequest("recover");
   if (!job) return;
   if (explicit) setInquiryState({ error: null, recoveryCheck: { id, state: "checking" } }, job);
@@ -43,6 +47,7 @@ export async function recoverInquiryRequest(id: string, expectedConversationId?:
           if (!inquiryRequestIsCurrent(job)) return;
         }
         failures = 0;
+        if (active(request.status)) observedActive = true;
         if (active(request.status) && typeof window !== "undefined") {
           if (!reveal || !request.answer.startsWith(received)) {
             reveal?.dispose();
@@ -55,17 +60,24 @@ export async function recoverInquiryRequest(id: string, expectedConversationId?:
           await reveal.buffer.finish(result.conversation?.turns.at(-1)?.answer ?? request.answer);
           if (!inquiryRequestIsCurrent(job)) return;
         }
+        // Reading a saved failure is not a new failure. Keep the cause on its own turn.
+        const notify = !explicit && (mode === "live" || observedActive);
+        const draft = inquiryDrafts.get(request.conversationId);
+        const keepDraft = explicit && (request.status !== "succeeded" || getInquirySession().question !== request.question);
         setInquiryRecovery(request.status === "succeeded" ? null : request, job);
         setInquiryState({
           ...(result.conversation ? { conversation: result.conversation } : {}),
-          scope: request.scope, projectId: request.projectId ?? "", focusDocumentId: request.focusDocumentId,
-          question: request.status === "succeeded" ? "" : request.question,
+          ...(keepDraft ? {} : {
+            scope: request.scope, projectId: request.projectId ?? "", focusDocumentId: request.focusDocumentId,
+            question: request.status === "succeeded" ? "" : draft ?? request.question,
+          }),
           ...(active(request.status) && reveal ? {} : { preview: active(request.status) ? { question: request.question, answer: request.answer } : null }),
-          error: !explicit && request.errorCode ? inquiryCodeFeedback(request.errorCode) ?? { summary: "本次回答未完成。", nextStep: "已保留问题，请查询原请求状态。" } : null,
+          error: notify && request.errorCode ? inquiryCodeFeedback(request.errorCode) ?? { summary: "本次回答未完成。", nextStep: "已保留问题，请查询原请求状态。" } : null,
           ...(explicit && getInquirySession().recoveryCheck?.id === id ? { recoveryCheck: { id, state: "complete" as const, checkedAt: Date.now(), feedback: inquiryRecoveryFeedback(request) } } : {}),
         }, job);
         if (request.status === "succeeded") {
-          inquiryDrafts.delete(request.conversationId); inquiryDrafts.delete("new");
+          if (!keepDraft) inquiryDrafts.delete(request.conversationId);
+          if (inquiryDrafts.get("new") === request.question) inquiryDrafts.delete("new");
         }
         if (!active(request.status)) return;
       } catch (cause) {
@@ -91,5 +103,5 @@ export async function stopInquiryRequest(id: string): Promise<void> {
   if (original && !inquiryRequestIsCurrent(original)) return;
   if (getInquirySession().recovery?.id !== id) return;
   if (original) finishInquiryRequest(original);
-  await recoverInquiryRequest(id);
+  await recoverInquiryRequest(id, undefined, "live");
 }

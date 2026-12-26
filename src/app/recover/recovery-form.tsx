@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { UiErrorText } from "@/components/ui-error-text";
+import { useAuthFeedback } from "@/components/auth-feedback";
 import { useTranslate } from "@/components/appearance-provider";
 import { SmsCodeInput } from "@/components/sms-code-input";
 import { normalizeMainlandPhoneInput } from "@/lib/normalize-mainland-phone-input";
@@ -18,20 +18,20 @@ export function RecoveryForm({ phoneAuthStatus }: { phoneAuthStatus: "disabled" 
   const [confirmation, setConfirmation] = useState("");
   const [step, setStep] = useState<1 | 2>(1);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { clearFeedback, fieldError, beginSubmission, notification, validation } = useAuthFeedback();
   const [username, setUsername] = useState<string | null>(null);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmationVisible, setConfirmationVisible] = useState(false);
   const available = phoneAuthStatus === "available";
 
   function continueToPassword() {
-    setError(null);
+    clearFeedback();
     if (!/^1[3-9][0-9]{9}$/u.test(phone)) {
-      setError("请输入有效的中国大陆手机号。");
+      fieldError("请输入有效的中国大陆手机号。");
       return;
     }
     if (!available || !challengeId || code.length !== 6) {
-      setError("请先获取并填写短信验证码。");
+      fieldError("请先获取并填写短信验证码。");
       return;
     }
     setStep(2);
@@ -39,19 +39,20 @@ export function RecoveryForm({ phoneAuthStatus }: { phoneAuthStatus: "disabled" 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
+    clearFeedback();
     if (step === 1) {
       continueToPassword();
       return;
     }
     if (!available || !challengeId || code.length !== 6) {
-      setError("请先获取并填写短信验证码。");
+      fieldError("请先获取并填写短信验证码。");
       return;
     }
     if (password !== confirmation) {
-      setError("两次输入的密码不一致。");
+      fieldError("两次输入的密码不一致。");
       return;
     }
+    const report = beginSubmission();
     setPending(true);
     try {
       const response = await fetch("/api/auth/recovery", {
@@ -63,7 +64,7 @@ export function RecoveryForm({ phoneAuthStatus }: { phoneAuthStatus: "disabled" 
       setUsername(payload.username);
       setPassword(""); setConfirmation(""); setCode(""); setChallengeId(null); setPhone("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "找回失败，请稍后重试。");
+      report(cause instanceof Error ? cause.message : "找回失败，请稍后重试。");
     } finally {
       setPending(false);
     }
@@ -80,7 +81,8 @@ export function RecoveryForm({ phoneAuthStatus }: { phoneAuthStatus: "disabled" 
   );
 
   return (
-    <form onSubmit={submit} className={`${styles.recoveryForm}  ${styles.formBody}`}>
+    <form onSubmit={submit} onChange={clearFeedback} className={`${styles.recoveryForm}  ${styles.formBody}`}>
+      {notification}
       <div className={styles.formHeading}>
         <p className={styles.formEyebrow}>{t("账户恢复")}</p>
         <h1>{t(step === 1 ? "找回账号与密码" : "设置新密码")}</h1>
@@ -120,7 +122,7 @@ export function RecoveryForm({ phoneAuthStatus }: { phoneAuthStatus: "disabled" 
         <div className={styles.smsCodeField}>
           <SmsCodeInput key={phone} id="recover-code" phoneE164={`+86${phone}`} purpose="recover" availability={available ? "available" : "unavailable"} code={code} onCodeChange={setCode} onChallengeIdChange={setChallengeId} />
         </div>
-        {error && step === 1 ? <p role="alert" className={["app-feedback-error", (`${styles.notice}  ${styles.noticeError}`)].filter(Boolean).join(' ')}><UiErrorText text={error} /></p> : null}
+        {step === 1 ? validation : null}
         <button type="button" onClick={continueToPassword} className={styles.submitButton}>{t("继续设置新密码")}</button>
         <p className={styles.fieldHint}>{t("验证码将在重设密码时一并核验。")}</p>
       </fieldset>
@@ -129,7 +131,7 @@ export function RecoveryForm({ phoneAuthStatus }: { phoneAuthStatus: "disabled" 
         <>
           <div className={styles.identitySummary}>
             <div><span>{t("待验证手机号")}</span><strong>+86 {phone}</strong></div>
-            <button type="button" disabled={pending} onClick={() => { setStep(1); setError(null); }}>{t("修改")}</button>
+            <button type="button" disabled={pending} onClick={() => { setStep(1); clearFeedback(); }}>{t("修改")}</button>
           </div>
 
           <fieldset disabled={pending} className={styles.recoveryFieldset}>
@@ -148,10 +150,10 @@ export function RecoveryForm({ phoneAuthStatus }: { phoneAuthStatus: "disabled" 
                   <input id="recover-confirmation" type={confirmationVisible ? "text" : "password"} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} minLength={8} maxLength={128} required className={["app-field", (styles.passwordInput)].filter(Boolean).join(' ')} />
                   <button type="button" className={styles.passwordToggle} aria-label={t(confirmationVisible ? "隐藏密码" : "显示密码")} aria-pressed={confirmationVisible} onClick={() => setConfirmationVisible((current) => !current)}><ShellIcon name={confirmationVisible ? "eye-off" : "eye"} className="app-icon--control" /></button>
                 </div>
+                {validation}
               </div>
             </div>
             <p className={styles.recoveryHint}>{t("重设成功后，所有设备将退出登录。")}</p>
-            {error && step === 2 ? <p role="alert" className={["app-feedback-error", (`${styles.notice}  ${styles.noticeError}`)].filter(Boolean).join(' ')}><UiErrorText text={error} /></p> : null}
             <button disabled={!challengeId || code.length !== 6 || !password || !confirmation || pending} className={styles.submitButton}>{pending ? t("正在验证…") : t("验证并重设密码")}</button>
           </fieldset>
         </>

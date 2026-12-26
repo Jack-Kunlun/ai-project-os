@@ -1,7 +1,5 @@
 "use client";
-import { UiFeedbackText, UiErrorText } from "@/components/ui-error-text";
-
-
+import { useAuthFeedback } from "@/components/auth-feedback";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,7 +13,7 @@ type PhoneAuthStatus = "disabled" | "unavailable" | "available";
 
 type LoginFormProps = {
   notice?: string;
-  noticeTone?: "success" | "error";
+  noticeTone?: "status" | "error";
   oidcProviders?: Array<{ id: string; name: string }>;
   returnTo?: string;
   githubLoginAvailable?: boolean;
@@ -27,7 +25,7 @@ type LoginFormProps = {
 
 export function LoginForm({
   notice,
-  noticeTone = "success",
+  noticeTone = "status",
   oidcProviders = [],
   returnTo = "/dashboard",
   githubLoginAvailable = false,
@@ -47,19 +45,20 @@ export function LoginForm({
   const [smsChallengeId, setSmsChallengeId] = useState<string | null>(null);
   const remember = true;
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [smsSuccessNotice, setSmsSuccessNotice] = useState<string | null>(null);
+  const { clearFeedback, beginSubmission, fieldError, validation, notification } = useAuthFeedback(
+    notice ? { kind: noticeTone, text: notice } : undefined,
+  );
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (method === "sms" && phoneAuthStatus !== "available") return;
     setPending(true);
-    setError(null);
-    setSmsSuccessNotice(null);
+    const report = beginSubmission();
     try {
       if (method === "sms") {
         if (!smsChallengeId || smsCode.length !== 6) {
-          throw new Error("请先获取并填写短信验证码。");
+          fieldError("请先获取并填写短信验证码。");
+          return;
         }
         const response = await fetch("/api/auth/sms/login", {
           method: "POST",
@@ -78,7 +77,7 @@ export function LoginForm({
           throw new Error(safeMessage);
         }
         if (payload.registered === true && phoneAutoRegistrationEnabled) {
-          setSmsSuccessNotice("该手机号尚未注册，已为你创建账号和个人工作区。");
+          report("该手机号尚未注册，已为你创建账号和个人工作区。", "status");
           await new Promise((resolve) => window.setTimeout(resolve, 900));
         }
         router.replace(payload.user.role === "admin" ? "/admin" : returnTo);
@@ -99,7 +98,7 @@ export function LoginForm({
       router.replace(payload.user.role === "admin" ? "/admin" : returnTo);
       router.refresh();
     } catch (loginError) {
-      setError(loginError instanceof Error ? loginError.message : "登录失败");
+      report(loginError instanceof Error ? loginError.message : "登录失败");
     } finally {
       setPending(false);
     }
@@ -117,13 +116,14 @@ export function LoginForm({
   function changeLoginMethod(nextMethod: "password" | "sms") {
     if (nextMethod === "sms" && !smsLoginAvailable) return;
     setMethod(nextMethod);
-    setError(null);
+    clearFeedback();
     setSmsCode("");
     setSmsChallengeId(null);
   }
 
   return (
-          <form onSubmit={submit} className={styles.form}>
+          <form onSubmit={submit} onChange={clearFeedback} className={styles.form}>
+            {notification}
             <div className={styles.formHeading}>
               <p className={styles.formEyebrow}>{t("欢迎回来")}</p>
               <h1>{t("登录 AI Project OS")}</h1>
@@ -136,11 +136,7 @@ export function LoginForm({
                   <button type="button" role="tab" aria-selected={method === "password"} onClick={() => changeLoginMethod("password")} className={`${styles.methodTab}  ${method === "password" ? styles.methodTabSelected : ""}`}>{t("用户名密码")}</button>
                   <button type="button" role="tab" aria-selected={method === "sms"} disabled={!smsLoginAvailable} onClick={() => changeLoginMethod("sms")} className={`${styles.methodTab}  ${method === "sms" ? styles.methodTabSelected : ""}`}>{t("手机号验证码")}</button>
                 </div>
-                {smsLoginAvailable ? (
-                  <p className={styles.methodHint}>
-                    {t(phoneAutoRegistrationEnabled ? "验证码验证后登录；手机号首次使用时会自动创建账号和个人工作区。" : "验证码用于登录已有账号；如需新账号，请先完成注册。")}
-                  </p>
-                ) : <p role="status" className={`${styles.methodHint}  ${styles.statusWarning}`}>{t("短信服务暂不可用，请稍后重试或联系管理员。")}</p>}
+                {!smsLoginAvailable ? <p role="status" className={`${styles.methodHint}  ${styles.statusWarning}`}>{t("短信服务暂不可用，请稍后重试或联系管理员。")}</p> : null}
               </div>
             ) : null}
 
@@ -166,6 +162,9 @@ export function LoginForm({
               </fieldset>
 
             {smsLoginAvailable ? <fieldset disabled={method !== "sms"} inert={method !== "sms"} aria-hidden={method !== "sms"} data-hidden={method !== "sms"} className={`${styles.loginFields}  ${styles.smsFields}`}>
+                  <p className={styles.methodHint}>
+                    {t(phoneAutoRegistrationEnabled ? "验证码验证后登录；手机号首次使用时会自动创建账号和个人工作区。" : "验证码用于登录已有账号；如需新账号，请先完成注册。")}
+                  </p>
                 <div className={styles.smsPhoneField}>
                   <label className={styles.fieldLabel} htmlFor="login-phone">{t("手机号")}</label>
                   <div className={styles.phoneShell}>
@@ -200,15 +199,12 @@ export function LoginForm({
                     onCodeChange={setSmsCode}
                     onChallengeIdChange={setSmsChallengeId}
                   />
+                  {validation}
                 </div>
             </fieldset> : null}
             </div>
 
             <div className={styles.loginActions}>
-            {notice ? <p role={noticeTone === "error" ? "alert" : "status"} className={`${styles.notice}  ${noticeTone === "error" ? styles.noticeError : styles.noticeSuccess}`}><UiFeedbackText text={notice} /></p> : null}
-            {smsSuccessNotice ? <p role="status" className={`${styles.notice}  ${styles.noticeSuccess}`}>{t(smsSuccessNotice)}</p> : null}
-            {error ? <p role="alert" className={["app-feedback-error", (`${styles.notice}  ${styles.noticeError}`)].filter(Boolean).join(' ')}><UiErrorText text={error} /></p> : null}
-
             <button type="submit" disabled={pending} className={styles.submitButton}>{pending ? t("登录中…") : t("登 录")}</button>
             </div>
 
